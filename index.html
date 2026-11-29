@@ -1474,7 +1474,15 @@
 </div>
 
 <div class="tab-panel" id="tab-balances">
-<div class="panel">
+<div class="bal-tabs" id="balTabs">
+  <button type="button" class="bal-ic" data-t="boxes"><i>💰</i><span>صناديقي</span></button>
+  <button type="button" class="bal-ic" data-t="stmt"><i>🔍</i><span>كشف حساب</span></button>
+  <button type="button" class="bal-ic" data-t="transfer"><i>↔</i><span>تحويل الأموال</span></button>
+  <button type="button" class="bal-ic" data-t="requests"><i>📥</i><span>طلبات التحويل</span></button>
+  <button type="button" class="bal-ic" data-t="history"><i>🕘</i><span>سجل التحويلات</span></button>
+</div>
+<div class="panel" id="balPanelBoxes">
+  <div class="bal-sec" data-sec="boxes">
   <h2>صناديقي</h2>
   <p class="sub">لكل مستخدم صندوق كاش رئيسي وصندوق شبكة رئيسي خاصين فيه، ويقدر ينشئ صناديق فرعية تحت صندوقه.</p>
   <div id="myBoxesList"></div>
@@ -1490,7 +1498,8 @@
     <h3 style="margin:0 0 10px;font-size:14px;">كل الصناديق (كل المستخدمين)</h3>
     <div class="table-wrap"><table><thead><tr><th>المستخدم</th><th>الصندوق</th><th>النوع</th><th>الرصيد</th></tr></thead><tbody id="allBoxesBody"></tbody></table></div>
   </div>
-  <div class="stitch"></div>
+  </div>
+  <div class="bal-sec" data-sec="stmt">
   <h3 style="margin:0 0 10px;font-size:14px;">كشف حساب صندوق</h3>
   <div class="row-3">
     <div class="field"><label>الصندوق</label><select id="boxStmtBox"></select></div>
@@ -1499,9 +1508,11 @@
   </div>
   <button class="btn btn-ghost btn-sm" onclick="showBoxStatement()">عرض الكشف</button>
   <div id="boxStmtView" style="margin-top:12px;"></div>
+  </div>
 </div>
 
-<div class="panel">
+<div class="panel" id="balPanelTransfer">
+  <div class="bal-sec" data-sec="transfer">
   <h2>تحويل الأموال</h2>
   <div class="row-2">
     <div class="field"><label>من صندوقي</label><select id="transferFromBox"></select></div>
@@ -1517,12 +1528,15 @@
   </div>
   <div class="field"><label>الغرض (اختياري)</label><input type="text" id="transferPurpose"></div>
   <button class="btn btn-gold btn-sm" id="doTransferBtn">تنفيذ التحويل</button>
-  <div class="stitch"></div>
+  </div>
+  <div class="bal-sec" data-sec="requests">
   <h3 style="margin:0 0 10px;font-size:14px;">طلبات تحويل واردة بانتظار الرد</h3>
   <div id="incomingTransfersList"><p class="sub">ما فيه طلبات معلّقة.</p></div>
-  <div class="stitch"></div>
+  </div>
+  <div class="bal-sec" data-sec="history">
   <h3 style="margin:0 0 10px;font-size:14px;">سجل التحويلات</h3>
   <div id="transferHistoryList"><p class="sub">ما فيه تحويلات بعد.</p></div>
+  </div>
 </div>
 </div>
 
