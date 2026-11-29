@@ -1757,6 +1757,26 @@ function enhancePayMethodSelects(){
     sel.style.display = "none"; sel.parentNode.insertBefore(seg, sel); paint();
   });
 }
+// search in the debts screens: by the person's name, mobile or invoice number. A card that does not match is
+// hidden; the cards are not redrawn, so what the search showed is the same as what was there
+function applyDebtSearch(input){
+  const list = document.getElementById(input.dataset.target); if(!list) return;
+  const q = normArabic(input.value);
+  const digits = input.value.replace(/\s+/g,"");
+  list.querySelectorAll(":scope > .garment-card").forEach(card=>{
+    const text = normArabic(card.innerText);
+    const hit = !q || text.includes(q) || (digits && /^\d+$/.test(digits) && card.innerText.replace(/\s+/g,"").includes(digits));
+    card.style.display = hit ? "" : "none";
+  });
+}
+if(typeof window!=="undefined") window.addEventListener("DOMContentLoaded", ()=>{
+  document.querySelectorAll(".debt-search").forEach(inp=>{
+    inp.addEventListener("input", ()=> applyDebtSearch(inp));
+    // the list is redrawn after each save or payment, so the search is applied again to what is shown
+    const list = document.getElementById(inp.dataset.target);
+    if(list) new MutationObserver(()=>{ if(inp.value) applyDebtSearch(inp); }).observe(list, {childList:true});
+  });
+});
 // the boxes and transfer screen: a row of icons at the top; each icon opens only its own part
 const BAL_TAB_KEY = "balTab";
 function setBalTab(t){
