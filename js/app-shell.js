@@ -1757,6 +1757,41 @@ function enhancePayMethodSelects(){
     sel.style.display = "none"; sel.parentNode.insertBefore(seg, sel); paint();
   });
 }
+// the boxes and transfer screen: the drop-downs for choosing a box or a transfer target become buttons with
+// icons (💵 cash, 💳 network, 👤 a person); the select stays in the page, hidden, and keeps the same value
+const BOX_BUTTON_SELECTS = ["boxStmtBox","transferFromBox","transferToMyBox","transferToKind"];
+function boxButtonIcon(label, value){
+  if(value==="mine") return "🗂";
+  if(value==="other") return "👤";
+  if(/شبكة/.test(label)) return "💳";
+  if(/كاش/.test(label)) return "💵";
+  return "🏦";
+}
+function enhanceBoxButtons(){
+  BOX_BUTTON_SELECTS.forEach(id=>{
+    const sel = document.getElementById(id); if(!sel) return;
+    const opts = [...sel.options];
+    const sig = opts.map(o=>o.value+"\u0001"+o.textContent).join("\u0002");
+    let seg = sel._boxSeg;
+    if(!seg || !seg.isConnected){
+      seg = document.createElement("div"); seg.className = "box-seg";
+      sel.parentNode.insertBefore(seg, sel); sel._boxSeg = seg; sel.style.display = "none";
+    }
+    if(seg.dataset.sig !== sig){
+      seg.dataset.sig = sig;
+      seg.innerHTML = opts.map(o=>`<button type="button" data-v="${esc(o.value)}"><i>${boxButtonIcon(o.textContent, o.value)}</i><span>${esc(o.textContent)}</span></button>`).join("");
+      seg.querySelectorAll("button").forEach(b=> b.addEventListener("click", ()=>{
+        sel.value = b.dataset.v; sel.dispatchEvent(new Event("change", {bubbles:true}));
+        paintBoxSeg(sel);
+      }));
+    }
+    paintBoxSeg(sel);
+  });
+}
+function paintBoxSeg(sel){
+  const seg = sel._boxSeg; if(!seg) return;
+  seg.querySelectorAll("button").forEach(b=> b.classList.toggle("on", b.dataset.v===sel.value));
+}
 // a screen that empties its fields after a payment (without re-drawing them) empties the amount too
 setInterval(()=>{
   for(let i=enhancedPayPairs.length-1;i>=0;i--){
@@ -1768,6 +1803,6 @@ setInterval(()=>{
 }, 700);
 if(typeof window!=="undefined" && window.MutationObserver){
   let payScan = 0;
-  new MutationObserver(()=>{ if(payScan) return; payScan = requestAnimationFrame(()=>{ payScan = 0; enhancePayPairs(); enhancePayMethodSelects(); }); }).observe(document.documentElement, {childList:true, subtree:true});
-  window.addEventListener("DOMContentLoaded", ()=>{ enhancePayPairs(); enhancePayMethodSelects(); });
+  new MutationObserver(()=>{ if(payScan) return; payScan = requestAnimationFrame(()=>{ payScan = 0; enhancePayPairs(); enhancePayMethodSelects(); enhanceBoxButtons(); }); }).observe(document.documentElement, {childList:true, subtree:true});
+  window.addEventListener("DOMContentLoaded", ()=>{ enhancePayPairs(); enhancePayMethodSelects(); enhanceBoxButtons(); });
 }
