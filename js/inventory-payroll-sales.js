@@ -482,10 +482,13 @@ function renderSuppliers(){
   const isAdmin = currentUser && currentUser.role==="مدير";
   ["newSupplierDebtWrap","newSupplierDebtNoteWrap"].forEach(id=>{ if($(id)) $(id).style.display = isAdmin ? "" : "none"; });
   if(!state.suppliers.length){ el.innerHTML = `<p class="sub">ما فيه موردين أو دائنين بعد.</p>`; return; }
-  el.innerHTML = state.suppliers.map(s=>{
+  // a card whose debt is fully paid (and had a debt or payments) goes under «المسددين», folded
+  const settledOf = s=> s.balance<0.005 && (supplierOpeningDebt(s)>0 || (s.payments||[]).length>0);
+  const cardOf = s=>{
     const opening = supplierOpeningDebt(s), paid = (s.payments||[]).reduce((a,p)=>a+p.amount,0);
+    const settled = settledOf(s);
     return `<div class="garment-card">
-    <span class="tag">${esc(s.name)} — ${esc(s.kind||"مورد")}${esc(s.phone?" — "+s.phone:"")}</span>
+    <span class="tag">${esc(s.name)} — ${esc(s.kind||"مورد")}${esc(s.phone?" — "+s.phone:"")}</span>${settled?` <span class="badge" style="background:var(--profit);color:#fff;margin-inline-start:6px;">مسدّد ✓</span>`:""}
     <p style="margin:6px 0;font-weight:700;color:${s.balance>0?'var(--loss)':'var(--profit)'};">المستحق له: ${s.balance.toFixed(0)} ريال</p>
     ${opening||paid ? `<p class="sub" style="margin:4px 0;">${opening?`دين سابق مسجّل: ${opening.toFixed(0)} ريال${(s.openingDebts||[]).filter(d=>d.note).map(d=>` (${esc(d.note)})`).join("")}`:""}${opening&&paid?" — ":""}${paid?`المسدّد حتى الآن: ${paid.toFixed(0)} ريال`:""}</p>` : ""}
     ${s.balance>0 ? `
@@ -508,7 +511,10 @@ function renderSuppliers(){
       </tbody></table></div></details>` : ""}
     ${isAdmin ? `<div class="actions-row" style="margin-top:6px;"><button class="btn btn-ghost btn-sm" onclick="addSupplierOpeningDebt('${s.id}')">إضافة دين سابق</button>${s.balance>0.01?` <button class="btn btn-danger btn-sm" onclick="writeOffSupplierDebt('${s.id}')">إتلاف دين</button>`:""}</div>` : ""}
   </div>`;
-  }).join("");
+  };
+  const owing = state.suppliers.filter(s=>!settledOf(s)), settled = state.suppliers.filter(settledOf);
+  el.innerHTML = owing.map(cardOf).join("")
+    + (settled.length ? `<details style="margin-top:12px;"><summary class="sub" style="cursor:pointer;font-weight:700;">المسددين (${settled.length}) — اضغط للعرض</summary><div style="margin-top:8px;">${settled.map(cardOf).join("")}</div></details>` : "");
 }
 function readOpeningDebtInputs(){
   const amount = parseFloat(($("newSupplierDebt")||{}).value)||0, note = (($("newSupplierDebtNote")||{}).value||"").trim();
