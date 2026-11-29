@@ -1757,6 +1757,26 @@ function enhancePayMethodSelects(){
     sel.style.display = "none"; sel.parentNode.insertBefore(seg, sel); paint();
   });
 }
+// the boxes and transfer screen: a row of icons at the top; each icon opens only its own part
+const BAL_TAB_KEY = "balTab";
+function setBalTab(t){
+  const tabs = document.querySelectorAll("#balTabs .bal-ic");
+  if(!tabs.length) return;
+  tabs.forEach(b=> b.classList.toggle("on", b.dataset.t===t));
+  document.querySelectorAll("#tab-balances .bal-sec").forEach(sec=>{ sec.style.display = sec.dataset.sec===t ? "" : "none"; });
+  ["balPanelBoxes","balPanelTransfer"].forEach(id=>{
+    const panel = document.getElementById(id); if(!panel) return;
+    const any = [...panel.querySelectorAll(".bal-sec")].some(sec=> sec.style.display!=="none");
+    panel.style.display = any ? "" : "none";
+  });
+  try{ localStorage.setItem(BAL_TAB_KEY, t); }catch(e){}
+}
+if(typeof window!=="undefined") window.addEventListener("DOMContentLoaded", ()=>{
+  document.querySelectorAll("#balTabs .bal-ic").forEach(b=> b.addEventListener("click", ()=> setBalTab(b.dataset.t)));
+  let start = "boxes";
+  try{ const v = localStorage.getItem(BAL_TAB_KEY); if(v) start = v; }catch(e){}
+  setBalTab(start);
+});
 // the boxes and transfer screen: the drop-downs for choosing a box or a transfer target become buttons with
 // icons (💵 cash, 💳 network, 👤 a person); the select stays in the page, hidden, and keeps the same value
 const BOX_BUTTON_SELECTS = ["boxStmtBox","transferFromBox","transferToMyBox","transferToKind"];

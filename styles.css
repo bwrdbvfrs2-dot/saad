@@ -665,3 +665,9 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 .box-seg button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--field-border);border-radius:10px;background:var(--card);color:var(--ivory);font-family:inherit;font-size:13.5px;cursor:pointer;text-align:start;}
 .box-seg button i{font-style:normal;font-size:16px;line-height:1;}
 .box-seg button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:800;}
+
+/* the boxes and transfer screen: icon row at the top, each icon opens its own part */
+.bal-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;}
+.bal-ic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:96px;min-height:72px;padding:8px 10px;border:1px solid var(--field-border);border-radius:12px;background:var(--card);color:var(--ivory);font-family:inherit;font-size:13px;cursor:pointer;}
+.bal-ic i{font-style:normal;font-size:22px;line-height:1;}
+.bal-ic.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:800;}
