@@ -499,6 +499,7 @@ function renderSuppliers(){
       <div style="margin-top:6px;">${s.payments.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--row-line);">
         <span class="sub">${esc(p.date||"—")} — ${fmtSar(p.amount)} ﷼${p.voucherNo?` — سند ${p.voucherNo}`:" — بدون رقم سند"}</span>
         <button class="btn btn-ghost btn-sm" onclick="reprintSupplierReceipt('${s.id}','${p.id}')">طباعة السند</button>
+        ${isAdmin ? `<button class="btn btn-danger btn-sm" onclick="reverseSupplierPayment('${s.id}','${p.id}')">إلغاء السند</button>` : ""}
       </div>`).join("")}</div>
     </details>` : ""}
     ${isAdmin && (s.openingDebts||[]).length ? `<details style="margin-top:6px;"><summary class="sub" style="cursor:pointer;">قيود الدين السابق (${s.openingDebts.length}) — للتصحيح لو فيه قيد مكرر أو غلط</summary>
@@ -548,7 +549,13 @@ async function addSupplierOpeningDebt(supId){
     showToast(`تم تسجيل دين سابق ${amount.toFixed(0)} ريال لـ${s.name}`);
   }
 }
+let supplierPayRunning = false; // a second click while a payment is being saved must not record it twice
 async function paySupplier(supId){
+  if(supplierPayRunning){ showToast("التسديد جاري حفظه — انتظر لين تطلع الرسالة"); return; }
+  supplierPayRunning = true;
+  try{ await paySupplierOnce(supId); } finally{ supplierPayRunning = false; }
+}
+async function paySupplierOnce(supId){
   const s = state.suppliers.find(x=>x.id===supId); if(!s) return;
   const amtInp = document.querySelector(`.supplier-pay-amount[data-sup="${supId}"]`);
   const boxSel = document.querySelector(`.supplier-pay-box[data-sup="${supId}"]`);
@@ -568,6 +575,24 @@ async function paySupplier(supId){
     logAudit("supplier_paid", {supplierName:s.name, amount});
     showToast(`تم تسديد ${amount.toFixed(0)} ريال لـ${s.name} — المتبقي ${s.balance.toFixed(0)}`);
     printSupplierReceipt(s, payment);
+  }
+}
+// manager: cancel a payment to a supplier that was recorded by mistake (e.g. twice) — the money goes back
+// to the box it came from and the amount is owed again, and the cancellation is written to the audit log
+async function reverseSupplierPayment(supId, payId){
+  if(!currentUser || currentUser.role!=="مدير"){ showToast("إلغاء السند للمدير فقط"); return; }
+  const s = state.suppliers.find(x=>x.id===supId); if(!s) return;
+  const p = (s.payments||[]).find(x=>x.id===payId); if(!p) return;
+  const box = p.boxId ? findCashBox(p.boxId) : null;
+  if(!box){ showToast("ما لقينا الصندوق اللي انصرف منه السند"); return; }
+  if(!await confirmWithPassword(`إلغاء سند صرف ${p.voucherNo||""} لـ${s.name} بمبلغ ${fmtSar(p.amount)} ﷼؟\nيرجع ${fmtSar(p.amount)} ﷼ للصندوق ${box.name}، ويرجع المستحق على المورد بنفس المبلغ.\nأدخل كلمة مرورك للتأكيد.`)) return;
+  const snapshot = JSON.parse(JSON.stringify(state));
+  box.balance += p.amount; s.balance += p.amount;
+  s.payments = s.payments.filter(x=>x.id!==payId);
+  if(await saveStateWithRollback(snapshot)){
+    logAudit("supplier_payment_reversed", {supplierName:s.name, voucherNo:p.voucherNo||null, amount:p.amount, date:p.date||null, box:box.name});
+    showToast(`تم إلغاء السند — رجع ${fmtSar(p.amount)} ﷼ للصندوق والمستحق`);
+    renderSuppliers();
   }
 }
 // سند صرف for a payment to a supplier / creditor (printHtml opens the print dialog itself)
@@ -975,6 +1000,7 @@ async function addPurchase(){
 function nextPurchaseInvoiceNo(){ const n=state.settings.nextPurchaseInvoiceNumber||1; state.settings.nextPurchaseInvoiceNumber=n+1; return n; }
 function renderPurchases(){
   const tbody = $("purchasesBody");
+  renderPurchMergePanel();
   const groups = []; const byNo = {};
   state.purchases.forEach(p=>{ const k = String(p.invoiceNo); if(!byNo[k]){ byNo[k] = []; groups.push(byNo[k]); } byNo[k].push(p); });
   const isAdmin = currentUser && currentUser.role==="مدير";
@@ -990,6 +1016,45 @@ function renderPurchases(){
       <td style="white-space:nowrap;"><button class="icon-btn" onclick="printPurchaseInvoice('${p.id}')" title="طباعة"><i data-lucide="printer"></i></button>${img?`<button class="icon-btn" onclick="previewPurchaseImage('${img.id}')" title="معاينة صورة فاتورة المورد"><i data-lucide="eye"></i></button>`:""}${isAdmin?`<button class="icon-btn" onclick="startEditPurchase('${esc(String(p.invoiceNo))}')" title="${locked?esc(locked):"تعديل الفاتورة"}"${locked?' style="opacity:.4;"':""}><i data-lucide="pencil"></i></button>`:""}</td></tr>`;
   }).join("") : `<tr><td colspan="9">${emptyStateHtml("shopping-cart","ما فيه مشتريات مسجّلة بعد.")}</td></tr>`;
   refreshLucideIcons();
+}
+// one-time repair: several deferred purchase invoices from the same supplier on the same day, each entered
+// on its own (before the form took more than one item), become ONE invoice under the oldest number.
+// Only the invoice number of their lines changes: items, quantities, totals, stock and the supplier's
+// balance stay exactly as they were. Manager only, confirmed with the password, written to the audit log.
+async function mergePurchaseInvoicesForDay(){
+  if(!currentUser || currentUser.role!=="مدير"){ showToast("الدمج للمدير فقط"); return; }
+  const supId = ($("purchMergeSupplier")||{}).value, day = ($("purchMergeDate")||{}).value;
+  if(!supId || !day){ showToast("اختر المورد والتاريخ"); return; }
+  const lines = state.purchases.filter(p=> p.supplierId===supId && p.date===day);
+  const byNo = {}; lines.forEach(p=>{ const k = String(p.invoiceNo); (byNo[k] = byNo[k]||[]).push(p); });
+  const groups = Object.keys(byNo).map(k=> byNo[k]).sort((a,b)=> Number(a[0].invoiceNo)-Number(b[0].invoiceNo));
+  if(groups.length < 2){ showToast("ما فيه أكثر من فاتورة لهذا المورد بهذا اليوم"); return; }
+  if(lines.some(p=> p.payStatus!=="deferred")){ showToast("فيه فواتير مدفوعة بين هذي — الدمج للآجلة بس، ما ينعمل هنا"); return; }
+  const locked = groups.map(g=> purchaseInvoiceLocked(g)).find(Boolean);
+  if(locked){ showToast(locked); return; }
+  const keep = groups[0], keepNo = keep[0].invoiceNo, others = groups.slice(1);
+  const total = lines.reduce((a,p)=>a+p.total,0);
+  const sup = state.suppliers.find(x=>x.id===supId);
+  const msg = `دمج فواتير شراء ${sup?sup.name:""} بتاريخ ${day} (آجلة):\n`
+    + groups.map(g=> `- فاتورة ${g[0].invoiceNo}: ${g.length} صنف`).join("\n")
+    + `\n\nتنجمع كلها تحت فاتورة رقم ${keepNo} (${lines.length} صنف، ${total.toFixed(2)} ريال).\n`
+    + `الأرقام الثانية تنلغي. المخزون والمستحق على المورد ما يتغيرون.\nأدخل كلمة مرورك للتأكيد.`;
+  if(!await confirmWithPassword(msg)) return;
+  const snapshot = JSON.parse(JSON.stringify(state));
+  others.forEach(g=> g.forEach(p=>{ p.mergedFromInvoiceNo = p.invoiceNo; p.invoiceNo = keepNo; }));
+  if(!await saveStateWithRollback(snapshot)) return;
+  logAudit("purchases_merged", {supplierName: sup?sup.name:"", date: day, keptInvoiceNo: keepNo, mergedInvoiceNos: others.map(g=>g[0].invoiceNo), lines: lines.length, total: +total.toFixed(2)});
+  showToast(`تم دمج ${groups.length} فواتير تحت فاتورة رقم ${keepNo}`);
+  renderPurchases();
+}
+function renderPurchMergePanel(){
+  const panel = $("purchMergePanel"); if(!panel) return;
+  const isAdmin = currentUser && currentUser.role==="مدير";
+  panel.style.display = isAdmin ? "" : "none";
+  if(!isAdmin) return;
+  const sel = $("purchMergeSupplier"); const cur = sel.value;
+  sel.innerHTML = `<option value="">— اختر المورد —</option>` + state.suppliers.filter(s=>(s.kind||"مورد")==="مورد").map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");
+  if(cur) sel.value = cur;
 }
 function buildPurchaseInvoiceHtml(p){
   const sup = state.suppliers.find(s=>s.id===p.supplierId);
