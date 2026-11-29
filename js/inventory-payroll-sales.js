@@ -1017,12 +1017,13 @@ function renderPurchases(){
   }).join("") : `<tr><td colspan="9">${emptyStateHtml("shopping-cart","ما فيه مشتريات مسجّلة بعد.")}</td></tr>`;
   refreshLucideIcons();
 }
-// one-time repair: several deferred purchase invoices from the same supplier on the same day, each entered
+// ONE-TIME repair (removed from the screen after it runs): several deferred purchase invoices from the same supplier on the same day, each entered
 // on its own (before the form took more than one item), become ONE invoice under the oldest number.
 // Only the invoice number of their lines changes: items, quantities, totals, stock and the supplier's
 // balance stay exactly as they were. Manager only, confirmed with the password, written to the audit log.
 async function mergePurchaseInvoicesForDay(){
   if(!currentUser || currentUser.role!=="مدير"){ showToast("الدمج للمدير فقط"); return; }
+  if(state.settings.oneTimePurchaseMergeDone){ showToast("هذا الدمج انعمل مرة وحدة قبل"); return; }
   const supId = ($("purchMergeSupplier")||{}).value, day = ($("purchMergeDate")||{}).value;
   if(!supId || !day){ showToast("اختر المورد والتاريخ"); return; }
   const lines = state.purchases.filter(p=> p.supplierId===supId && p.date===day);
@@ -1042,6 +1043,8 @@ async function mergePurchaseInvoicesForDay(){
   if(!await confirmWithPassword(msg)) return;
   const snapshot = JSON.parse(JSON.stringify(state));
   others.forEach(g=> g.forEach(p=>{ p.mergedFromInvoiceNo = p.invoiceNo; p.invoiceNo = keepNo; }));
+  // a one-time repair: once it has run, the tool is never shown again
+  state.settings.oneTimePurchaseMergeDone = true;
   if(!await saveStateWithRollback(snapshot)) return;
   logAudit("purchases_merged", {supplierName: sup?sup.name:"", date: day, keptInvoiceNo: keepNo, mergedInvoiceNos: others.map(g=>g[0].invoiceNo), lines: lines.length, total: +total.toFixed(2)});
   showToast(`تم دمج ${groups.length} فواتير تحت فاتورة رقم ${keepNo}`);
@@ -1050,8 +1053,10 @@ async function mergePurchaseInvoicesForDay(){
 function renderPurchMergePanel(){
   const panel = $("purchMergePanel"); if(!panel) return;
   const isAdmin = currentUser && currentUser.role==="مدير";
-  panel.style.display = isAdmin ? "" : "none";
-  if(!isAdmin) return;
+  // one-time tool: hidden for good once it has run
+  const show = isAdmin && !(state.settings && state.settings.oneTimePurchaseMergeDone);
+  panel.style.display = show ? "" : "none";
+  if(!show) return;
   const sel = $("purchMergeSupplier"); const cur = sel.value;
   sel.innerHTML = `<option value="">— اختر المورد —</option>` + state.suppliers.filter(s=>(s.kind||"مورد")==="مورد").map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");
   if(cur) sel.value = cur;
