@@ -1626,6 +1626,15 @@
 </div>
 
 <div class="tab-panel" id="tab-purchases">
+<div class="panel" id="purchMergePanel" style="display:none;margin-bottom:14px;">
+  <h3 style="margin:0 0 6px;font-size:14px;">دمج فواتير شراء آجلة لنفس المورد واليوم (للمدير)</h3>
+  <p class="sub" style="margin:0 0 8px;">يجمع كل فواتير المورد بهذا اليوم تحت أقدم رقم. المخزون والمستحق ما يتغيرون.</p>
+  <div class="row-2">
+    <div class="field"><label>المورد</label><select id="purchMergeSupplier"></select></div>
+    <div class="field"><label>التاريخ</label><input type="date" id="purchMergeDate"></div>
+  </div>
+  <button class="btn btn-ghost btn-sm" onclick="mergePurchaseInvoicesForDay()">دمج الفواتير</button>
+</div>
 <div class="panel">
   <h2 id="purchFormTitle">فاتورة مشتريات جديدة</h2>
   <p class="sub">رقم فاتورتك الخاصة يُصدر تلقائياً — تقدر تضيف رقم فاتورة المورد وصورتها لو حبيت. الفاتورة الوحدة تقدر تضيف فيها أكثر من صنف: عبّي الصنف واضغط «إضافة الصنف للفاتورة»، وكرّر.</p>
