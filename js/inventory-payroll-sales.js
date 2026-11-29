@@ -627,6 +627,8 @@ function reprintSupplierReceipt(supId, payId){
 function refreshPurchaseForm(){
   const type = $("purchType").value;
   $("purchUnitLabel").textContent = type==="fabric" ? unitLabel() : "قطعة";
+  if($("purchEntryUnitWrap")) $("purchEntryUnitWrap").style.display = type==="fabric" ? "" : "none";
+  if(type!=="fabric" && $("purchEntryUnit")) $("purchEntryUnit").value = "meter";
   const cards = state.itemCards.filter(c=>c.type===type);
   const curSupplier = $("purchSupplier").value, curSourceBox = $("purchSourceBox").value, curOrigin = $("purchOrigin").value;
   $("purchItemDatalist").innerHTML = cards.map(c=>`<option value="${esc(c.name)}"></option>`).join("");
@@ -653,8 +655,10 @@ function updatePurchItemStatus(){
   }
 }
 function updatePurchTotal(){
-  const qty = parseFloat($("purchQty").value)||0, price = parseFloat($("purchUnitPrice").value)||0;
-  $("purchTotal").value = (qty*price).toFixed(2);
+  const e = purchFabricEntry();
+  $("purchTotal").value = (e.qty*e.unitPrice).toFixed(2);
+  const note = $("purchYardNote");
+  if(note) note.textContent = e.yardMode && (e.yardQty||e.yardPrice) ? `${e.yardQty} ياردة = ${e.qty} متر — سعر الياردة ${e.yardPrice} ﷼ = ${e.unitPrice.toFixed(2)} ﷼ للمتر` : "";
 }
 function updateManualCardLabels(){
   const type = $("manualCardType").value;
@@ -823,9 +827,20 @@ async function confirmItemImport(){
 let purchLines = [];          // items added to the invoice on screen
 let editingPurchaseNo = null; // the invoice number being edited, or null for a new invoice
 function purchUnitTxt(type){ return type==="fabric" ? unitLabel() : "قطعة"; }
+// Fabric can be typed in yards: the record always stores meters (stock, costs and statements use meters),
+// and the yard figures are kept beside it so the invoice can be printed in yards. 1 yard = 0.9144 m.
+const YARD_TO_M = 0.9144;
+function purchFabricEntry(){
+  const qty = parseFloat($("purchQty").value)||0, price = parseFloat($("purchUnitPrice").value)||0;
+  const yardMode = $("purchType").value==="fabric" && !!$("purchEntryUnit") && $("purchEntryUnit").value==="yard";
+  if(!yardMode) return {qty, unitPrice:price, yardQty:null, yardPrice:null, yardMode:false};
+  // the meter price is not rounded, so the invoice total in meters equals the total in yards
+  return {qty: Math.round(qty*YARD_TO_M*10000)/10000, unitPrice: price/YARD_TO_M, yardQty:qty, yardPrice:price, yardMode:true};
+}
 function readPurchLineFields(){
   const type = $("purchType").value, name = $("purchItemName").value.trim();
-  const qty = parseFloat($("purchQty").value)||0, unitPrice = parseFloat($("purchUnitPrice").value)||0;
+  const entry = purchFabricEntry();
+  const qty = entry.qty, unitPrice = entry.unitPrice;
   if(!name && !qty && !unitPrice) return {empty:true};
   if(!name) return {error:"أدخل اسم الصنف"};
   if(qty<=0 || unitPrice<=0) return {error:`أدخل كمية وسعر صحيحين لـ«${name}»`};
@@ -835,7 +850,7 @@ function readPurchLineFields(){
     origin = $("purchOrigin").value; season = $("purchSeason").value;
     if(!origin || !season) return {error:`«${name}» صنف قماش جديد — لازم تحدد الصناعة والموسم`};
   }
-  return {line:{id:null, type, name, qty, unitPrice, origin, season}};
+  return {line:{id:null, type, name, qty, unitPrice, origin, season, yardQty:entry.yardQty, yardPrice:entry.yardPrice}};
 }
 function clearPurchLineFields(){
   $("purchQty").value=""; $("purchUnitPrice").value=""; $("purchItemName").value=""; $("purchTotal").value="";
@@ -852,7 +867,9 @@ function removePurchLine(i){ purchLines.splice(i,1); renderPurchLines(); }
 function editPurchLine(i){
   const l = purchLines[i]; if(!l) return;
   $("purchType").value = l.type; refreshPurchaseForm();
-  $("purchItemName").value = l.name; $("purchQty").value = l.qty; $("purchUnitPrice").value = l.unitPrice;
+  const inYards = l.yardQty!=null && l.type==="fabric";
+  if($("purchEntryUnit")) $("purchEntryUnit").value = inYards ? "yard" : "meter";
+  $("purchItemName").value = l.name; $("purchQty").value = inYards ? l.yardQty : l.qty; $("purchUnitPrice").value = inYards ? l.yardPrice : l.unitPrice;
   updatePurchItemStatus(); if(l.origin) $("purchOrigin").value = l.origin; if(l.season) $("purchSeason").value = l.season; updatePurchTotal();
   // the line keeps its id (an edited invoice's item) when it goes back in
   window.__purchLineKeepId = l.id;
@@ -864,7 +881,7 @@ function renderPurchLines(){
   const total = purchLines.reduce((a,l)=>a+l.qty*l.unitPrice,0);
   const typeTxt = t=> t==="fabric"?"قماش":t==="product"?"منتج":"ملحق";
   el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>#</th><th>الصنف</th><th>النوع</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th></th></tr></thead><tbody>
-    ${purchLines.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.name)}</td><td>${typeTxt(l.type)}</td><td>${l.qty} ${purchUnitTxt(l.type)}</td><td>${fmtSar(l.unitPrice)} ﷼</td><td>${fmtSar(l.qty*l.unitPrice)} ﷼</td>
+    ${purchLines.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.name)}</td><td>${typeTxt(l.type)}</td><td>${l.yardQty!=null?`${l.yardQty} ياردة = ${l.qty} م`:`${l.qty} ${purchUnitTxt(l.type)}`}</td><td>${l.yardPrice!=null?`${fmtSar(l.yardPrice)} ﷼/ياردة = `:""}${fmtSar(l.unitPrice)} ﷼${l.yardPrice!=null?"/م":""}</td><td>${fmtSar(l.qty*l.unitPrice)} ﷼</td>
       <td style="white-space:nowrap;"><button type="button" class="btn btn-ghost btn-sm" onclick="editPurchLine(${i})">تعديل</button> <button type="button" class="btn btn-danger btn-sm" onclick="removePurchLine(${i})">حذف</button></td></tr>`).join("")}
     </tbody><tfoot><tr style="font-weight:800;"><td colspan="5">إجمالي الفاتورة (${purchLines.length} صنف)</td><td>${fmtSar(total)} ﷼</td><td></td></tr></tfoot></table></div>`;
 }
@@ -880,7 +897,7 @@ function startEditPurchase(invoiceNo){
   const lock = purchaseInvoiceLocked(lines); if(lock){ showToast(lock); return; }
   const first = lines[0];
   editingPurchaseNo = first.invoiceNo;
-  purchLines = lines.map(p=>{ const c = findItemCard(p.itemCardId); return {id:p.id, type:c?c.type:"fabric", name:c?c.name:"—", qty:p.quantity, unitPrice:p.unitPrice, origin:"", season:""}; });
+  purchLines = lines.map(p=>{ const c = findItemCard(p.itemCardId); return {id:p.id, type:c?c.type:"fabric", name:c?c.name:"—", qty:p.quantity, unitPrice:p.unitPrice, origin:"", season:"", yardQty:p.yardQty!=null?p.yardQty:null, yardPrice:p.yardPrice!=null?p.yardPrice:null}; });
   const sup = state.suppliers.find(x=>x.id===first.supplierId);
   $("purchSupplier").value = first.supplierId||""; $("purchSupplierSearch").value = sup ? sup.name : "";
   $("purchPayStatus").value = first.payStatus; $("purchSourceBoxWrap").style.display = first.payStatus==="paid" ? "" : "none";
@@ -986,7 +1003,8 @@ async function addPurchase(){
     const id = (l.id && freeOldIds.includes(l.id)) ? l.id : newId();
     const rec = {id, invoiceNo, date, supplierId, itemCardId:card.id, quantity:l.qty, unitPrice:l.unitPrice, total:lineTotal, payStatus,
       sourceBoxId: payStatus==="paid"?sourceBoxId:null, recordedBy: editing ? (oldFirst.recordedBy||currentUser.username) : currentUser.username,
-      supplierInvoiceNo, imageData: i===0 ? (imageData || (oldFirst && oldFirst.imageData) || null) : null, vatStatus};
+      supplierInvoiceNo, imageData: i===0 ? (imageData || (oldFirst && oldFirst.imageData) || null) : null, vatStatus,
+      yardQty: l.yardQty!=null?l.yardQty:null, yardPrice: l.yardPrice!=null?l.yardPrice:null};
     if(i===0 && editing && oldFirst.voucherNo && payStatus==="paid" && oldFirst.payStatus==="paid") rec.voucherNo = oldFirst.voucherNo;
     if(editing){ rec.editedAt = todayStr(); rec.editedBy = currentUser.username; }
     state.purchases.push(rec);
@@ -1083,7 +1101,7 @@ function buildPurchaseInvoiceHtml(p){
     ${p.supplierInvoiceNo?`<p style="margin:3px 0;">رقم فاتورة المورد: <b>${esc(p.supplierInvoiceNo)}</b></p>`:""}
     <hr>
     <p style="margin:3px 0;">المورد: <b>${sup?esc(sup.name):"—"}</b></p>
-    ${purchaseInvoiceLines(p.invoiceNo).map((x,i,all)=>{ const c = findItemCard(x.itemCardId); return `<p style="margin:4px 0 0;">${all.length>1?`${i+1}. `:"الصنف: "}${c?esc(c.name):"—"}</p><p style="margin:0 0 3px;">${x.quantity} × ${x.unitPrice.toFixed(2)} = ${x.total.toFixed(2)} ريال</p>`; }).join("")}
+    ${purchaseInvoiceLines(p.invoiceNo).map((x,i,all)=>{ const c = findItemCard(x.itemCardId); const inYd = x.yardQty!=null && x.yardPrice!=null; return `<p style="margin:4px 0 0;">${all.length>1?`${i+1}. `:"الصنف: "}${c?esc(c.name):"—"}</p><p style="margin:0 0 3px;">${inYd?`${x.yardQty} ياردة × ${Number(x.yardPrice).toFixed(2)}`:`${x.quantity} × ${x.unitPrice.toFixed(2)}`} = ${x.total.toFixed(2)} ريال</p>`; }).join("")}
     <p style="font-weight:700;margin:3px 0;">الإجمالي: ${purchaseInvoiceLines(p.invoiceNo).reduce((a,x)=>a+x.total,0).toFixed(2)} ريال</p>
     <p style="margin:3px 0;">حالة الدفع: ${p.payStatus==="paid"?"مدفوعة":"آجلة"}</p>
     <hr>

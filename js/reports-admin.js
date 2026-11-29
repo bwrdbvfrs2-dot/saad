@@ -1793,6 +1793,7 @@ $("transferToUserSearch").addEventListener("input", ()=>{
 });
 $("purchQty").addEventListener("input", updatePurchTotal);
 $("purchUnitPrice").addEventListener("input", updatePurchTotal);
+if($("purchEntryUnit")) $("purchEntryUnit").addEventListener("change", updatePurchTotal);
 $("purchPayStatus").addEventListener("change", ()=>{
   $("purchSourceBoxWrap").style.display = $("purchPayStatus").value==="paid" ? "" : "none";
 });
