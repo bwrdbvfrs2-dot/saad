@@ -41,6 +41,7 @@ function renderAll(){
   if($("setRepairWagePercent")) $("setRepairWagePercent").value = state.settings.repairWagePercent||0;
   if($("tab-repairs") && $("tab-repairs").classList.contains("active") && typeof renderRepairsList==="function") renderRepairsList();
   if($("setQcEnabled")) $("setQcEnabled").checked = !!state.settings.qcEnabled;
+  if($("setPartialDeliveryApproval")) $("setPartialDeliveryApproval").checked = state.settings.partialDeliveryApproval!==false;
   if($("setCuttingCardTemplate")) $("setCuttingCardTemplate").value = state.settings.cuttingCardTemplate||"default";
   $("setLoyEarnRate").value = state.settings.loyaltyEarnRate;
   $("setLoyEarnPoints").value = state.settings.loyaltyEarnPoints>0 ? state.settings.loyaltyEarnPoints : 1;

@@ -817,6 +817,9 @@ async function bulkAdvanceGarments(invId, from, targetId){
   const group = bulkAdvanceGroups(inv).find(gr=>gr.from===from);
   if(!group){ showToast("ما فيه ثياب بهذي المرحلة للترحيل"); return; }
   const lbl = v=> STATUSES.find(s=>s.v===v)?.label || v;
+  if(group.to==="تسليم" && partialDeliveryPending(inv, group.idxs)){
+    queuePartialDeliveryRequests(inv, group.idxs); saveState(); renderAll(); return;
+  }
   if(group.to==="تسليم"){
     const remaining = invoiceRemaining(inv);
     if(Math.abs(remaining)>0.01){ showQuickDeliveryPayment(inv, group.idxs, remaining, targetId); return; }
@@ -830,6 +833,9 @@ async function advanceGarmentStatus(inv, idx){
   if(!next){ showToast("هذا الثوب وصل آخر مرحلة أصلاً"); return; }
   if(next==="تفصيل"){ showToast("هذي الخطوة تخص حساب الخياط بس — يمسحها من شاشته الخاصة"); return; }
   if(next==="جاهز" && state.settings.qcEnabled){ showToast("هذا الثوب ينتظر فحص الجودة — يصير \"جاهز\" من شاشة فحص الجودة بعد اجتيازه"); return; }
+  if(next==="تسليم" && partialDeliveryPending(inv, [idx])){
+    queuePartialDeliveryRequests(inv, [idx]); saveState(); renderAll(); return;
+  }
   if(next==="تسليم"){
     const remaining = invoiceRemaining(inv);
     if(Math.abs(remaining)>0.01){ showQuickDeliveryPayment(inv, idx, remaining); return; }
@@ -1303,8 +1309,20 @@ async function saveDistribution(inv){
       if(Math.abs(remaining)>0.01){ showToast(`لا يمكن التسليم قبل سداد كامل الفاتورة (المتبقي ${fmtSar(remaining)} ريال)`); return; }
     }
   }
+  // a partial delivery (other thobes of this invoice still open) waits for the manager: those thobes stay as they are
+  const deferredDeliver = inv.garments.map((g,i)=>i).filter(i=> intents[i].newStatus==="تسليم" && inv.garments[i].status!=="تسليم");
+  const deferredPartial = deferredDeliver.length>0 && partialDeliveryPending(inv, deferredDeliver);
+  if(deferredPartial) deferredDeliver.forEach(i=>{ intents[i].newStatus = inv.garments[i].status; });
   const changes = inv.garments.map((g,i)=>({g, i, newStatus: intents[i].newStatus})).filter(c=>c.newStatus!==c.g.status);
-  if(!changes.length){ showToast("ما فيه أي تغيير بالحالة لتسجيله"); return; }
+  if(!changes.length){
+    if(deferredPartial){
+      const snapPartial = JSON.parse(JSON.stringify(state));
+      queuePartialDeliveryRequests(inv, deferredDeliver);
+      if(await saveStateWithRollback(snapPartial)) searchInvoiceForDistribution();
+      return;
+    }
+    showToast("ما فيه أي تغيير بالحالة لتسجيله"); return;
+  }
   const changeLines = changes.map(c=>{
     const oldLabel = STATUSES.find(s=>s.v===c.g.status)?.label||c.g.status;
     const newLabel = STATUSES.find(s=>s.v===c.newStatus)?.label||c.newStatus;
@@ -1312,6 +1330,7 @@ async function saveDistribution(inv){
     return `ثوب ${c.i+1}: ${oldLabel} ← ${newLabel}${tailorNote}`;
   }).join("\n");
   if(!await showConfirm(`تأكيد تحويل حالة فاتورة رقم ${esc(inv.number)}:\n\n${changeLines}\n\nمتابعة؟`)) return;
+  if(deferredPartial) queuePartialDeliveryRequests(inv, deferredDeliver);
   const becameReady = changes.some(c=>c.newStatus==="جاهز");
   // open the tab NOW — right off the confirm-dialog click, our last fresh user gesture — before the
   // async save below, so it isn't popup-blocked; we navigate it to the real link once save succeeds
