@@ -41,6 +41,7 @@ function renderAll(){
   if($("setRepairWagePercent")) $("setRepairWagePercent").value = state.settings.repairWagePercent||0;
   if($("tab-repairs") && $("tab-repairs").classList.contains("active") && typeof renderRepairsList==="function") renderRepairsList();
   if($("setQcEnabled")) $("setQcEnabled").checked = !!state.settings.qcEnabled;
+  if($("setPartialDeliveryApproval")) $("setPartialDeliveryApproval").checked = state.settings.partialDeliveryApproval!==false;
   if($("setCuttingCardTemplate")) $("setCuttingCardTemplate").value = state.settings.cuttingCardTemplate||"default";
   $("setLoyEarnRate").value = state.settings.loyaltyEarnRate;
   $("setLoyEarnPoints").value = state.settings.loyaltyEarnPoints>0 ? state.settings.loyaltyEarnPoints : 1;
@@ -148,7 +149,20 @@ function renderInvoiceLog(curInvoices){
 function openInvoiceFromLog(id){
   const inv = state.invoices.find(i=>i.id===id); if(!inv) return;
   switchTab("distribution");
-  setTimeout(()=>{ const cur = state.invoices.find(i=>i.id===id) || inv; openDistributionInvoice(cur); }, 150);
+  setTimeout(()=>{ const cur = state.invoices.find(i=>i.id===id) || inv; openDistributionInvoice(cur); showInvoiceOnly(true); }, 150);
+}
+// opened from the invoice log: the screen shows that invoice alone (the lists under it are hidden) and a button goes back to the log
+function showInvoiceOnly(on){
+  const tab = $("tab-distribution"); if(!tab) return;
+  tab.classList.toggle("dist-focus", !!on);
+  let back = $("distBackToLog");
+  if(on && !back){
+    back = document.createElement("button"); back.id = "distBackToLog"; back.type = "button";
+    back.className = "btn btn-ghost btn-sm"; back.style.marginBottom = "10px"; back.textContent = "رجوع إلى سجل الفواتير";
+    back.addEventListener("click", ()=> switchTab("invoicesList"));
+    $("distArea").parentNode.insertBefore(back, $("distArea"));
+  }
+  if(!on && back) back.remove();
 }
 // a screen nobody is looking at isn't redrawn on every renderAll (on an older shop computer one full
 // pass took 1.5 s, and it runs after every save): it is marked and drawn when its tab is opened

@@ -656,6 +656,8 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 .pk-sheet .pk-grip{width:44px;height:5px;border-radius:9px;background:var(--field-border);margin:2px auto 4px;}
 .pk-sheet .pk-title{font-weight:800;font-size:16px;}
 .pk-sheet .pk-search{min-height:48px;font-size:16px;}
+#tab-distribution.dist-focus > .panel:first-child{display:none;}
+#tab-distribution.dist-focus > .panel:nth-child(2) > :not(#distArea):not(#distBackToLog){display:none !important;}
 .pk-search-desk{display:block;width:calc(100% - 16px);margin:6px 8px;min-height:36px;box-sizing:border-box;}
 .pk-sheet .pk-row{padding:12px 8px;border-bottom:1px solid var(--row-line);border-radius:0;}
 .pk-sheet .pk-main b{font-size:15.5px;}

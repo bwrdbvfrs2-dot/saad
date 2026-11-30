@@ -43,12 +43,13 @@ function renderMailTab(){
   const pending = all.filter(r=>r.status==="pending" && visible(r));
   const resolved = all.filter(r=>r.status==="decided" && visible(r)).slice(0,30);
 
-  const typeLabel = t=> t==="invoice_return_defect"?"فاتورة مرتجعة (خلل)" : t==="invoice_return"?"مرتجع فاتورة" : t==="advance"?"طلب سلفة" : t==="payment_edit"?"تعديل دفعة فاتورة" : "طلب إجازة";
+  const typeLabel = t=> t==="invoice_return_defect"?"فاتورة مرتجعة (خلل)" : t==="invoice_return"?"مرتجع فاتورة" : t==="advance"?"طلب سلفة" : t==="payment_edit"?"تعديل دفعة فاتورة" : t==="partial_delivery"?"تسليم جزئي" : "طلب إجازة";
   const detailLine = r=>{
     if(r.type==="invoice_return_defect") return `فاتورة ${esc(r.invoiceNumber)} — ${r.amount.toFixed(0)} ﷼ — المتسبّب: ${esc(r.responsibleUsername)} — السبب: ${esc(r.reason)}`;
     if(r.type==="invoice_return") return `فاتورة ${esc(r.invoiceNumber)} — يرجع للمستفيد ${fmtSar(r.amount)} ﷼${r.amount>0?` من ${esc(r.boxLabel||"—")}`:""} — طلبها ${esc(r.createdBy)} — السبب: ${esc(r.reason)}`;
     if(r.type==="advance") return `${esc(r.employeeUsername)} — ${r.amount.toFixed(0)} ﷼ — ${esc(r.reason||"—")}`;
     if(r.type==="payment_edit") return `فاتورة ${esc(r.invoiceNumber)} — الدفعة: كاش ${fmtSar(r.cash)} / شبكة ${fmtSar(r.network)} ﷼ (${r.payDate||"—"}) — طلبها ${esc(r.createdBy)} — السبب: ${esc(r.reason||"—")}${r.usedAt?` — عُدّلت ${r.usedAt}`:""}`;
+    if(r.type==="partial_delivery") return `فاتورة ${esc(r.invoiceNumber)} — ${esc(r.garmentLabel||"")} — طلبه ${esc(r.createdBy)}`;
     if(r.type==="leave") return `${esc(r.employeeUsername)} — من ${r.fromDate} إلى ${r.toDate} — ${esc(r.reason||"—")}`;
     return "—";
   };
@@ -60,7 +61,8 @@ function renderMailTab(){
     } else if(r.type==="payment_edit"){
       actions = `<span class="badge b-pending">قيد الانتظار</span>`;
     } else if(isAdmin){
-      if(r.type==="invoice_return_defect") actions = `<button class="btn btn-gold btn-sm" onclick="openMailDecisionModal('${r.id}')">اتخاذ قرار</button>`;
+      if(r.type==="partial_delivery") actions = `<button class="btn btn-gold btn-sm" onclick="decidePartialDeliveryRequest('${r.id}', true)">موافقة</button> <button class="btn btn-danger btn-sm" onclick="decidePartialDeliveryRequest('${r.id}', false)">رفض</button>`;
+      else if(r.type==="invoice_return_defect") actions = `<button class="btn btn-gold btn-sm" onclick="openMailDecisionModal('${r.id}')">اتخاذ قرار</button>`;
       else if(r.type==="invoice_return") actions = `<button class="btn btn-gold btn-sm" onclick="decideInvoiceReturnRequest('${r.id}', true)">موافقة</button> <button class="btn btn-danger btn-sm" onclick="decideInvoiceReturnRequest('${r.id}', false)">رفض</button>`;
       else actions = `<button class="btn btn-gold btn-sm" onclick="decideSimpleMailRequest('${r.id}', true)">موافقة</button> <button class="btn btn-danger btn-sm" onclick="decideSimpleMailRequest('${r.id}', false)">رفض</button>`;
     } else {
@@ -241,6 +243,54 @@ async function decidePaymentEditRequest(reqId, approved){
   if(!await saveStateWithRollback(snapshot)) return;
   logAudit("payment_edit_decided", {seq:r.seq, invoiceNumber:r.invoiceNumber, approved:!!approved, requestedBy:r.createdBy});
   showToast(approved ? "تمت الموافقة — يقدر يعدّل الدفعة الحين" : "تم رفض الطلب");
+}
+// ---- partial delivery: a thobe delivered while other thobes of its invoice are still open needs the manager's OK ----
+// the setting «السماح والمنع» turns this off (on by default). The manager is never asked.
+function partialDeliveryPending(inv, idxs){
+  if(!currentUser || currentUser.role==="مدير") return false;
+  if(state.settings.partialDeliveryApproval===false) return false;
+  return inv.garments.some((g,k)=> !idxs.includes(k) && g.status!=="تسليم" && g.status!=="ملغي");
+}
+// files one request per thobe (an open one for the same thobe is not doubled); the thobes stay as they are
+function queuePartialDeliveryRequests(inv, idxs){
+  let filed = 0, dup = 0;
+  idxs.forEach(idx=>{
+    const g = inv.garments[idx]; if(!g) return;
+    if(state.mailRequests.some(m=> m.type==="partial_delivery" && m.invoiceId===inv.id && m.garmentIdx===idx && m.status==="pending")){ dup++; return; }
+    state.mailRequests.push({id:newId(), seq:nextMailRequestNo(), type:"partial_delivery", invoiceId:inv.id, invoiceNumber:inv.number,
+      garmentIdx:idx, garmentLabel:`ثوب ${idx+1} — ${g.fabricType||""}`, status:"pending", createdBy:currentUser.username, date:todayStr()});
+    filed++;
+  });
+  if(filed) showToast(`أرسلنا طلب تسليم جزئي للمدير — الثوب ما ينسلم إلا بعد موافقته`);
+  else if(dup) showToast("طلب تسليم هذا الثوب موجود وينتظر المدير");
+  return filed;
+}
+async function decidePartialDeliveryRequest(reqId, approved){
+  if(!currentUser || currentUser.role!=="مدير"){ showToast("الموافقة على التسليم الجزئي للمدير فقط"); return; }
+  const r = state.mailRequests.find(x=>x.id===reqId);
+  if(!r || r.type!=="partial_delivery") return;
+  if(r.status!=="pending"){ showToast("هذا الطلب تم البت فيه مسبقاً"); return; }
+  const inv = state.invoices.find(i=>i.id===r.invoiceId);
+  const g = inv ? inv.garments[r.garmentIdx] : null;
+  if(approved){
+    if(!inv || !g){ showToast("الفاتورة أو الثوب ما عاد موجود"); return; }
+    if(g.status!=="جاهز" && g.status!=="معلقة"){ showToast(`الثوب الحين "${STATUSES.find(s=>s.v===g.status)?.label||g.status}" — ما يصير التسليم إلا بعد ما يوصل "جاهز"`); return; }
+    if(invoiceRemaining(inv)>0.01){ showToast(`ما يصير التسليم قبل سداد كامل الفاتورة (المتبقي ${fmtSar(invoiceRemaining(inv))} ريال)`); return; }
+    if(!await confirmWithPassword(`موافقة على تسليم ${r.garmentLabel} من فاتورة ${r.invoiceNumber} — طلبه ${r.createdBy}.\nباقي ثياب ثانية في الفاتورة. أدخل كلمة مرورك للتأكيد.`)) return;
+  }
+  const snapshot = JSON.parse(JSON.stringify(state));
+  if(approved){
+    g.status = "تسليم"; if(!g.readyDate) g.readyDate = todayStr();
+    if(!g.deliveredDate){ g.deliveredDate = todayStr(); g.deliveredBy = r.createdBy; }
+  }
+  r.status = "decided"; r.decidedBy = currentUser.username; r.decidedAt = todayStr();
+  r.decisionLabel = approved ? `تمت الموافقة (${currentUser.username})` : `مرفوض (${currentUser.username})`;
+  state.decisions.push({id:newId(), seq:nextDecisionNo(), type:"partial_delivery", recipientUsername:r.createdBy, amount:0, reason:"",
+    message: approved ? `وافق ${currentUser.username} على تسليم ${r.garmentLabel} من فاتورة #${r.invoiceNumber}` : `رفض ${currentUser.username} تسليم ${r.garmentLabel} من فاتورة #${r.invoiceNumber} — الثوب يبقى عندك`,
+    decidedBy:currentUser.username, date:todayStr()});
+  if(!await saveStateWithRollback(snapshot)) return;
+  logAudit("partial_delivery_decided", {invoiceNumber:r.invoiceNumber, garmentIdx:r.garmentIdx, approved:!!approved, requestedBy:r.createdBy});
+  showToast(approved ? "تمت الموافقة وتم تسليم الثوب" : "تم رفض طلب التسليم الجزئي");
 }
 let mailDecisionTargetId = null;
 function openMailDecisionModal(reqId){

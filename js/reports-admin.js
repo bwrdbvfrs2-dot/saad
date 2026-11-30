@@ -1571,6 +1571,7 @@ function switchTab(name){
   if(currentUser && currentUser.role==="خياط" && name!=="scan" && name!=="mail"){ showToast("حساب الخياط يقدر يدخل شاشة المسح والبريد بس"); return; }
   if(currentUser && currentUser.role==="فاحص جودة" && name!=="qc" && name!=="mail"){ showToast("حساب فاحص الجودة يقدر يدخل شاشة الفحص والبريد بس"); return; }
   if(currentUser && currentUser.role!=="خياط" && currentUser.role!=="فاحص جودة" && !(state.permissions[currentUser.role]?.tabs||[]).includes(name)){ showToast("هذا القسم غير متاح لدورك — راجع المدير"); return; }
+  if(typeof showInvoiceOnly==="function") showInvoiceOnly(false); // a normal visit to any screen shows its full list again
   const invoiceTabActive = $("tab-invoice").classList.contains("active");
   if(invoiceTabActive && name!=="invoice" && isInvoiceFormDirty()){
     handleUnsavedInvoiceGuard(name);
@@ -1845,6 +1846,11 @@ $("setQcEnabled").addEventListener("change", ()=>{
   state.settings.qcEnabled = $("setQcEnabled").checked;
   saveState(); applyRolePermissions(); renderAll();
   logAudit("qc_setting_changed", {enabled: state.settings.qcEnabled});
+});
+if($("setPartialDeliveryApproval")) $("setPartialDeliveryApproval").addEventListener("change", ()=>{
+  state.settings.partialDeliveryApproval = $("setPartialDeliveryApproval").checked;
+  saveState(); renderAll();
+  logAudit("partial_delivery_setting_changed", {enabled: state.settings.partialDeliveryApproval});
 });
 $("qcLoadBtn").addEventListener("click", ()=> loadQcInvoice($("qcInvNumber").value.trim()));
 $("qcInvNumber").addEventListener("keydown", e=>{ if(e.key==="Enter") loadQcInvoice($("qcInvNumber").value.trim()); });
