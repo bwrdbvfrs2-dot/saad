@@ -27,7 +27,9 @@ function pickerRowsHtml(list, query, active, emptyText){
 function pickerRender(){
   const o = pickerOpen; if(!o) return;
   // until something is typed the whole list shows, with the current pick lit, so changing it needs no clearing
-  const query = o.search ? o.search.value : (o.typed ? o.input.value : "");
+  // a search box in the list (fabric, computer) filters by itself; the field keeps its own typing as before
+  const panelQ = o.panelSearch ? o.panelSearch.value.trim() : "";
+  const query = o.search ? o.search.value : (panelQ || (o.typed ? o.input.value : ""));
   o.list = o.opts.items(query) || [];
   if(!o.typed && !o.search && o.firstRender!==false){ const cur = o.list.findIndex(it=> it.label===o.input.value); if(cur>=0) o.active = cur; o.firstRender = false; }
   if(o.active >= o.list.length) o.active = o.list.length ? 0 : -1;
@@ -66,13 +68,17 @@ function pickerOpenFor(input, opts){
   const el = document.createElement("div");
   el.className = "pk-panel" + (phone ? " pk-sheet" : "");
   el.setAttribute("role", "listbox");
+  // on a computer, a list that asks for it (fabric) gets its own search box at the top
+  const panelSearch = !phone && !!opts.panelSearch;
   el.innerHTML = (phone ? `<div class="pk-grip"></div><div class="pk-title">${esc(opts.title||"")}</div><input type="search" class="pk-search" placeholder="ابحث بالاسم أو الكود" autocomplete="off">` : "")
+    + (panelSearch ? `<div class="pk-title">${esc(opts.title||"")}</div><input type="search" class="pk-search pk-search-desk" placeholder="${esc(opts.searchPlaceholder||"ابحث بالاسم أو الكود")}" autocomplete="off">` : "")
     + `<div class="pk-list"></div>`
     + (phone ? `<button type="button" class="btn btn-ghost pk-cancel">إلغاء</button>` : `<div class="pk-keys"><span><kbd>↑</kbd><kbd>↓</kbd> تنقّل</span><span><kbd>Enter</kbd> اختيار</span><span><kbd>Esc</kbd> إغلاق</span></div>`);
   let backdrop = null;
   if(phone){ backdrop = document.createElement("div"); backdrop.className = "pk-backdrop"; backdrop.addEventListener("click", pickerClose); document.body.appendChild(backdrop); }
   document.body.appendChild(el);
-  pickerOpen = {input, opts, el, backdrop, phone, list:[], active:0, typed:typedFirst, search: phone ? el.querySelector(".pk-search") : null};
+  pickerOpen = {input, opts, el, backdrop, phone, list:[], active:0, typed:typedFirst, search: phone ? el.querySelector(".pk-search") : null,
+    panelSearch: panelSearch ? el.querySelector(".pk-search-desk") : null};
   // a press inside the list must not blur the field first (the list would close before the pick lands)
   el.addEventListener("mousedown", e=>{ if(!e.target.closest(".pk-search")) e.preventDefault(); });
   el.addEventListener("click", e=>{
@@ -85,6 +91,13 @@ function pickerOpenFor(input, opts){
     s.addEventListener("keydown", e=> pickerKey(e));
     input.blur();
     setTimeout(()=> s.focus(), 30);
+  }
+  if(pickerOpen.panelSearch){
+    const s = pickerOpen.panelSearch;
+    s.addEventListener("input", ()=>{ if(pickerOpen) { pickerOpen.active = 0; pickerRender(); } });
+    s.addEventListener("keydown", e=> pickerKey(e));
+    // leaving the box for anywhere outside the list closes it (the field's own blur does not, since the focus moved here)
+    s.addEventListener("blur", ()=> setTimeout(()=>{ const o = pickerOpen; if(o && o.panelSearch===s && !o.el.contains(document.activeElement)) pickerClose(); }, 120));
   }
   pickerRender(); pickerPlace();
 }
@@ -113,7 +126,7 @@ function attachPicker(input, opts){
     if(pickerOpen && pickerOpen.input===input){ pickerKey(e); return; }
     if(e.key==="ArrowDown"){ pickerOpenFor(input, opts); e.preventDefault(); }
   });
-  input.addEventListener("blur", ()=>{ setTimeout(()=>{ if(pickerOpen && pickerOpen.input===input && !pickerOpen.phone) pickerClose(); }, 120); });
+  input.addEventListener("blur", ()=>{ setTimeout(()=>{ if(pickerOpen && pickerOpen.input===input && !pickerOpen.phone && !(pickerOpen.panelSearch && pickerOpen.el.contains(document.activeElement))) pickerClose(); }, 120); });
 }
 window.addEventListener("resize", ()=>{ if(pickerOpen && !pickerOpen.phone) pickerPlace(); });
 window.addEventListener("scroll", ()=>{ if(pickerOpen && !pickerOpen.phone) pickerPlace(); }, {passive:true});

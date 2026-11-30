@@ -810,7 +810,7 @@ function renderGarmentFields(prefill=null){
       if(id==="__none__") applyDefaults(true); else if(id) applyDefaults();
     };
     ["input","change","blur"].forEach(ev=> searchInp.addEventListener(ev, onFabricPick));
-    attachPicker(searchInp, {title:"اختر القماش", items: fabricPickerItems, emptyText:"ما فيه قماش بهالاسم — القماش الجديد يدخل من فاتورة المشتريات",
+    attachPicker(searchInp, {title:"اختر القماش", items: fabricPickerItems, panelSearch:true, searchPlaceholder:"ابحث باسم القماش أو الكود", emptyText:"ما فيه قماش بهالاسم — القماش الجديد يدخل من فاتورة المشتريات",
       onPick: it=>{ searchInp.dataset.pickId = it.id; searchInp.dataset.pickLabel = it.label; searchInp.value = it.label; searchInp.dispatchEvent(new Event("change")); }});
     if(!prefill) applyDefaults();
   }

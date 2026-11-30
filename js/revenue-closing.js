@@ -1035,6 +1035,10 @@ function renderCustomerDebts(){
           <button class="btn btn-gold btn-sm" onclick="settleCustomerDebt('${inv.id}')">سداد</button>
           ${inv.customerMobile?`<a class="btn btn-ghost btn-sm" target="_blank" href="${waLink(inv.customerMobile, buildDebtReminderMessage(inv))}">تذكير</a>`:""}
         </div>
+        ${isAdmin ? `<div class="stitch"></div>
+        <p class="sub" style="margin:0 0 6px;font-weight:700;">إجراءات المدير</p>
+        <div class="field" style="margin-bottom:0;"><label>سبب الإتلاف</label><input type="text" class="debt-inv-writeoff-reason" data-inv="${inv.id}" placeholder="مثلاً: المستفيد ما رجع / دين ميؤوس منه"></div>
+        <div class="actions-row" style="margin-top:8px;"><button class="btn btn-danger btn-sm" onclick="writeOffInvoiceDebt('${inv.id}')">إتلاف الدين</button></div>` : ""}
       </div>`;
     }).join("") +
     `<div class="actions-row" style="margin-top:10px;"><button class="btn btn-ghost btn-sm" id="printCustomerDebtsBtn">طباعة / حفظ PDF</button></div>`;
@@ -1237,6 +1241,24 @@ async function payCreditDebt(invId, idx){
 }
 // manager only: drop a credit-delivered garment's unpaid balance for good (bad debt). Recorded as a
 // discount on the invoice so the invoice closes, the boxes don't move, and the loss shows in reports.
+// a fully delivered invoice's remaining debt: written off as a discount, same as a credit garment's debt
+async function writeOffInvoiceDebt(invId){
+  if(!currentUser || currentUser.role!=="مدير"){ showToast("إتلاف الدين متاح للمدير فقط"); return; }
+  const inv = state.invoices.find(i=>i.id===invId); if(!inv) return;
+  const owed = invoiceRemaining(inv);
+  if(owed<=0.01){ showToast("ما فيه مبلغ متبقي على هذي الفاتورة"); return; }
+  const reasonInp = document.querySelector(`.debt-inv-writeoff-reason[data-inv="${invId}"]`);
+  const reason = reasonInp ? reasonInp.value.trim() : "";
+  if(!reason){ showToast("اكتب سبب الإتلاف أول"); return; }
+  if(!await confirmWithPassword(`إتلاف دين فاتورة ${inv.number} — ${inv.customerName||"—"}\nالمبلغ: ${fmtSar(owed)} ريال\nالسبب: ${reason}\n\nالمبلغ يُسجَّل كخصم (خسارة) ويختفي من المديونيات نهائياً. متابعة؟\nأدخل كلمة مرورك للتأكيد.`)) return;
+  const snapshot = JSON.parse(JSON.stringify(state));
+  inv.payments = inv.payments || [];
+  inv.payments.push({id:newId(), date:todayStr(), cash:0, network:0, receipt:"", discount:owed, writeOff:true, note:`إتلاف دين: ${reason}`, by:currentUser.username});
+  if(await saveStateWithRollback(snapshot)){
+    logAudit("invoice_debt_written_off", {invoiceNumber:inv.number, amount:owed, reason});
+    showToast(`تم إتلاف الدين (${fmtSar(owed)} ريال)`);
+  }
+}
 async function writeOffCreditDebt(invId, idx){
   if(!currentUser || currentUser.role!=="مدير"){ showToast("إتلاف الدين متاح للمدير فقط"); return; }
   const inv = state.invoices.find(i=>i.id===invId); if(!inv) return;
