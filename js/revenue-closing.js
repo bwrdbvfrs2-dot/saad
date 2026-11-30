@@ -1420,7 +1420,7 @@ async function performCloseMonth(){
   const isAdmin = currentUser.role==="مدير";
   if(!isAdmin){
     const [y,mo] = m.split("-").map(Number);
-    const lastDayOfMonth = new Date(y, mo, 0);
+    const lastDayOfMonth = new Date(y, mo, 0, 23, 59, 59, 999); // the month ends at 11:59:59 pm of its last day
     if(serverDate() <= lastDayOfMonth){ showToast("ما يمكن إقفال الشهر قبل انتهائه فعلياً — هذا متاح للمدير بس قبل نهاية الشهر"); return; }
   }
   if(!await confirmWithPassword(`بيتم إقفال شهر ${monthDisplay(m)}:\n- يتجمّد تقرير أرباح/خسائر نهائي لهذا الشهر.\n- أي ثوب جاهز ما انسلّم يتحول لحالة "معلقة" وينتقل لقائمة المتعثرة (الثياب اللي لسا بالإنتاج تكمل مرحلتها).\nأدخل كلمة مرورك للتأكيد.`)) return;
@@ -1455,7 +1455,7 @@ async function checkAutoCloseMonth(){
       const m = state.settings.currentMonth;
       if(isMonthClosed(m)) break;
       const [y,mo] = m.split("-").map(Number);
-      const lastDayOfMonth = new Date(y, mo, 0);
+      const lastDayOfMonth = new Date(y, mo, 0, 23, 59, 59, 999); // the month ends at 11:59:59 pm of its last day
       if(serverDate() <= lastDayOfMonth) break; // month hasn't ended yet
       const label = monthDisplay(m);
       const ok = await closeMonthNow(m);
