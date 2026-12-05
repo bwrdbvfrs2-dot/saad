@@ -1831,6 +1831,7 @@ $("quickCameraBtn").addEventListener("click", ()=> openCameraScan("quickCameraVi
 $("quickCameraCloseBtn").addEventListener("click", ()=> closeCameraScan("quickCameraVideo","quickCameraWrap"));
 $("distSearchBtn").addEventListener("click", searchInvoiceForDistribution);
 $("distInvNumber").addEventListener("keydown", e=>{ if(e.key==="Enter") searchInvoiceForDistribution(); });
+$("distInvNumber").addEventListener("input", ()=> searchInvoiceForDistribution({live:true}));
 ["setPadding","setEmbroWage"].forEach(id=>{
   $(id).addEventListener("input", ()=>{
     state.settings.padding=parseFloat($("setPadding").value)||0;

@@ -1357,7 +1357,14 @@ async function saveDistribution(inv){
   showToast("تم حفظ التوزيع");
   if(becameReady) finishReadyWaPopup(waPopup, "distWaReadyBanner", inv);
   else $("distWaReadyBanner").style.display = "none";
-  $("distInvNumber").value=""; $("distArea").innerHTML=""; $("distInvNumber").focus();
+  // the saved invoice stays on screen alone; «رجوع» goes back to the search it came from
+  const savedInv = state.invoices.find(i=>i.number===inv.number);
+  if(savedInv){
+    const banner = $("distWaReadyBanner"), keep = {html: banner.innerHTML, display: banner.style.display};
+    $("distResultsList").innerHTML = ""; openInvoiceAlone(savedInv);
+    banner.innerHTML = keep.html; banner.style.display = keep.display; // opening the invoice hides the banner; keep it as the save left it
+  }
+  else { $("distInvNumber").value=""; $("distArea").innerHTML=""; $("distInvNumber").focus(); }
 }
 
 // ---------------- monthly closing ----------------
