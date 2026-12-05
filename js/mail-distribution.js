@@ -951,13 +951,15 @@ function jumpToInvoice(number){
   searchInvoiceForDistribution();
   window.scrollTo({top:$("distInvNumber").getBoundingClientRect().top+window.scrollY-20, behavior:"smooth"});
 }
-function searchInvoiceForDistribution(){
+// live: runs while the manager types (the results list only — nothing opens by itself); a click or Enter opens an invoice alone
+function searchInvoiceForDistribution(opts){
+  const live = !!(opts && opts.live);
   const q = $("distInvNumber").value.trim();
   const statusFilter = $("distStatusFilter").value;
   const area = $("distArea"), resultsList = $("distResultsList");
   area.innerHTML=""; resultsList.innerHTML="";
   $("distWaReadyBanner").style.display = "none";
-  if(!q && !statusFilter) return;
+  if(!q && !statusFilter){ resultsList.innerHTML = ""; return; }
   const legacyMatches = q ? state.legacyItems.filter(x=> x.status!=="تم التسليم" && (x.name.toLowerCase().includes(q.toLowerCase()) || x.mobile.includes(q))) : [];
   const legacyHtml = legacyMatches.length ? `<div class="stitch"></div><h4 style="font-size:13px;margin:10px 0;color:var(--gold-soft);">أمانات قديمة من الجرد الافتتاحي (لسا ما تسلّمت)</h4>
     <div class="table-wrap"><table><thead><tr><th>المستفيد</th><th>الجوال</th><th>الوصف</th><th>المتبقي تسليمه</th><th></th></tr></thead><tbody>
@@ -965,7 +967,7 @@ function searchInvoiceForDistribution(){
     </tbody></table></div>` : "";
   // exact invoice number match -> open directly (keeps barcode-scan flow instant)
   const exact = q ? state.invoices.find(i=>i.number===q) : null;
-  if(exact && !statusFilter){ openDistributionInvoice(exact); if(legacyHtml) resultsList.innerHTML = legacyHtml; return; }
+  if(exact && !statusFilter && !live){ openInvoiceAlone(exact); if(legacyHtml) resultsList.innerHTML = legacyHtml; return; }
   const qLower = q.toLowerCase();
   const matches = state.invoices.filter(inv=>{
     const textMatch = !q || inv.number.includes(q) || (inv.customerName||"").toLowerCase().includes(qLower) || (inv.customerMobile||"").includes(q);
@@ -973,15 +975,19 @@ function searchInvoiceForDistribution(){
     return textMatch && statusMatch;
   }).slice(0,30);
   if(!matches.length){ resultsList.innerHTML = legacyHtml || emptyStateHtml("search-x","ما فيه نتائج مطابقة."); refreshLucideIcons(); return; }
-  if(matches.length===1 && !legacyMatches.length){ openDistributionInvoice(matches[0]); return; }
+  if(!live && matches.length===1 && !legacyMatches.length){ openInvoiceAlone(matches[0]); return; }
   resultsList.innerHTML = `<div class="table-wrap"><table><thead><tr><th>الفاتورة</th><th>المستفيد</th><th>الجوال</th><th>التاريخ</th><th></th></tr></thead><tbody>` +
     matches.map(inv=>`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${esc(inv.customerMobile||"—")}</td><td>${inv.date}</td><td><button class="btn btn-ghost btn-sm open-dist-inv-btn" data-number="${inv.number.replace(/"/g,"&quot;")}">فتح</button></td></tr>`).join("") +
     `</tbody></table></div>` + legacyHtml;
-  document.querySelectorAll(".open-dist-inv-btn").forEach(btn=> btn.addEventListener("click", ()=> openDistributionInvoiceByNumber(btn.dataset.number)));
+  document.querySelectorAll(".open-dist-inv-btn").forEach(btn=> btn.addEventListener("click", ()=> openInvoiceAloneByNumber(btn.dataset.number)));
 }
 function openDistributionInvoiceByNumber(num){
   const inv = state.invoices.find(i=>i.number===num);
   if(inv) openDistributionInvoice(inv);
+}
+function openInvoiceAloneByNumber(num){
+  const inv = state.invoices.find(i=>i.number===num);
+  if(inv) openInvoiceAlone(inv);
 }
 function openDistributionInvoice(inv){
   $("distResultsList").innerHTML="";
