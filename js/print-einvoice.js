@@ -187,6 +187,11 @@ function buildCuttingCardHtml(inv, gIdx){
   const garmentTypeItem = (state.garmentTypes||[]).find(o=>o.code===m.garmentType);
   const customer = findCustomerByMobile(inv.customerMobile);
   const garmentCount = inv.garments.filter(x=>x.status!=="ملغي").length;
+  // the card is printed per thobe, but the fabric line shows every thobe of the invoice (ثوب 1: ... | ثوب 2: ...)
+  const activeFabrics = inv.garments.map((x,i)=>({x,i})).filter(({x})=>x.status!=="ملغي");
+  const allFabricsLine = activeFabrics.length>1
+    ? activeFabrics.map(({x,i})=> `ثوب ${i+1}: ${esc(x.fabricType||"—")}`).join(" | ")
+    : esc(g.fabricType||"—");
   // what the customer still owes on the whole invoice (all its thobes), as of printing
   const remainingAmt = Math.max(0, invoiceRemaining(inv));
   const remainingLine = `${remainingAmt.toFixed(0)} ﷼`;   // the remaining only — the total isn't shown to everyone who handles the card
@@ -326,7 +331,7 @@ function buildCuttingCardHtml(inv, gIdx){
       </div>
     </div>
     <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:4px;font-size:9.5px;">
-      <span>عدد الأثواب: ${garmentCount}</span><span>اسم القماش: ${esc(g.fabricType)}</span>
+      <span>عدد الأثواب: ${garmentCount}</span><span style="flex-basis:100%;">اسم القماش: ${allFabricsLine}</span>
       <span>اسم الخياط: ${esc(g.tailor||"—")}</span><span>نوع التفصيل: ${garmentTypeItem?esc(garmentTypeItem.label):"—"}</span>
       <span>الفئة: ${esc(g.category||"—")}</span>${g.hasEmbroidery?`<span style="font-weight:700;">تطريز${g.embroideryNo?` رقم ${esc(g.embroideryNo)}`:""}</span>`:""}<span>الكمية المستهلكة: ${g.qtyUsed?g.qtyUsed+" "+unitLabel():"—"}</span>
     </div>
