@@ -1268,13 +1268,13 @@ const NAV_GROUPS = [
   ]},
   {title:"المخزون", color:"#8a6d3b", items:[
     {tab:"itemCards", label:"كروت الأصناف"},
-    {tab:"suppliers", label:"الموردين والدائنين"},
     {tab:"purchases", label:"فاتورة مشتريات جديدة"},
     {tab:"purchaseReturns", label:"مرتجع مشتريات"},
     {tab:"legacy", label:"الجرد الافتتاحي"},
   ]},
   {title:"الحسابات", color:"#e0872e", items:[
     {tab:"balances", label:"صناديقي (وتحويل الأموال)"},
+    {tab:"suppliers", label:"الموردين والدائنين"},
     {tab:"expenses", label:"المصروفات"},
     {tab:"vouchers", label:"سندات قبض وصرف"},
     {tab:"shiftClose", label:"إقفال الوردية"},
