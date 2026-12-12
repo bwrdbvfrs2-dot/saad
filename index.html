@@ -263,6 +263,7 @@
   <button class="tab-btn" data-tab="report-topExpenses">💸<span>أعلى المصاريف</span></button>
   <button class="tab-btn" data-tab="report-expenseSubItems">🧾<span>تقرير المصروفات حسب البند</span></button>
   <button class="tab-btn adminOnly" data-tab="report-auditLog">📜<span>سجل التدقيق</span></button>
+  <button class="tab-btn adminOnly" data-tab="report-shopDebts">🏦<span>الدين على المحل</span></button>
   <button class="tab-btn" data-tab="report-missingReceipt">🧾<span>فواتير بدون سند</span></button>
   <button class="tab-btn" data-tab="invoicesList">📊<span>سجل الفواتير</span></button>
   <button class="tab-btn hiddenForCashier" data-tab="legacy">🗂<span>الجرد الافتتاحي</span></button>
@@ -1636,6 +1637,7 @@
 <div class="tab-panel" id="tab-suppliers">
 <div class="panel">
   <h2>الموردين والدائنين</h2>
+  <div class="actions-row" style="margin:0 0 10px;"><button class="btn btn-ghost btn-sm" type="button" onclick="switchTab('purchases')">+ فاتورة شراء جديدة</button></div>
   <p class="sub">كل جهة يطلبها المحل فلوس: مورد، صاحب العقار (إيجار)، أو شخص. الدين السابق (من قبل البرنامج) يسجّله المدير، والسداد من زر «تسديد» من أي صندوق متى ما توفرت السيولة — والسداد ما ينحسب مصروف على الشهر لأنه دين قديم.</p>
   <div class="row-3">
     <div class="field"><label>الاسم</label><input type="text" id="newSupplierName"></div>
