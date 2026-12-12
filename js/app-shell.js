@@ -225,7 +225,7 @@ function normalizeState(){
   if(!state.alterationReasons) state.alterationReasons=[];
   if(!state.alterationResponsibles || !state.alterationResponsibles.length) state.alterationResponsibles=["الخياط","القصاص","ماخذ المقاسات","الزبون نفسه"];
   if(!state.permissions){
-    const allTabs = ["invoice","dashboard","advisoryBalances","sensitiveFinancials","shiftClose","vouchers","production","mail","salesInvoice","invoicesList","distribution","scan","alteration","repairs","debts","customerDebts","legacy","itemCards","suppliers","purchases","purchaseReturns","balances","expenses","payroll","report-broadcastCampaign","report-tailorMonthly","report-fullLog","report-search","report-undelivered","report-garmentInventory","report-noFabricWage","report-salesRanking","report-vatCalc","report-returns","report-customers","report-daily","report-myDaily","report-missingReceipt","report-topExpenses","report-expenseSubItems","report-auditLog","growth","archive","settingsShop","settingsFinance","settingsUsers","settingsProducts","settingsMarketing"];
+    const allTabs = ["invoice","dashboard","advisoryBalances","sensitiveFinancials","shiftClose","vouchers","production","mail","salesInvoice","invoicesList","distribution","scan","alteration","repairs","debts","customerDebts","legacy","itemCards","suppliers","purchases","purchaseReturns","balances","expenses","payroll","report-broadcastCampaign","report-tailorMonthly","report-fullLog","report-search","report-undelivered","report-garmentInventory","report-noFabricWage","report-salesRanking","report-vatCalc","report-returns","report-customers","report-daily","report-myDaily","report-missingReceipt","report-topExpenses","report-expenseSubItems","report-auditLog","report-shopDebts","growth","archive","settingsShop","settingsFinance","settingsUsers","settingsProducts","settingsMarketing"];
     const allSections = ["fullLog","search","undelivered","garmentInventory","salesRanking","vatCalc","returns","customers","daily","missingReceipt"];
     state.permissions = {
       "مدير": { tabs: [...allTabs], reportSections: [...allSections] },
@@ -334,6 +334,8 @@ function normalizeState(){
   Object.values(state.permissions).forEach(p=>{ if(p.reportSections && !p.reportSections.includes("vatCalc")) p.reportSections.push("vatCalc"); });
   Object.values(state.permissions).forEach(p=>{ if(p.reportSections && !p.reportSections.includes("returns")) p.reportSections.push("returns"); });
   Object.values(state.permissions).forEach(p=>{ if(p.reportSections && !p.reportSections.includes("tailorMonthly")) p.reportSections.push("tailorMonthly"); });
+  // the new «الدين على المحل» screen: the manager gets it on existing shops too (other roles don't, unless granted)
+  if(state.permissions["مدير"] && state.permissions["مدير"].tabs && !state.permissions["مدير"].tabs.includes("report-shopDebts")) state.permissions["مدير"].tabs.push("report-shopDebts");
   Object.values(state.permissions).forEach(p=>{ if(p.reportSections && !p.reportSections.includes("broadcastCampaign")) p.reportSections.push("broadcastCampaign"); });
   Object.values(state.permissions).forEach(p=>{ if(p.reportSections && !p.reportSections.includes("stuckInvoices")) p.reportSections.push("stuckInvoices"); });
   // safety: مدير must always keep settings access to avoid self-lockout
@@ -1293,6 +1295,7 @@ const NAV_GROUPS = [
     {tab:"report-noFabricWage", label:"أجرة تفصيل بدون قماش"},
     {tab:"report-expenseSubItems", label:"تقرير المصروفات حسب البند"},
     {tab:"report-auditLog", label:"سجل التدقيق"},
+    {tab:"report-shopDebts", label:"الدين على المحل (خياطين وموردين)"},
     {tab:"growth", label:"النمو"},
   ]},
   {title:"الإعدادات", color:"#dc3545", items:[
@@ -1314,7 +1317,7 @@ const TAB_ICONS = {
   shiftClose:"calculator", payroll:"banknote", archive:"lock", advisoryBalances:"clipboard",
   sensitiveFinancials:"shield", "report-vatCalc":"percent", "report-topExpenses":"trending-down", "report-expenseSubItems":"receipt",
   "report-fullLog":"scroll-text", "report-search":"search", "report-salesRanking":"trophy",
-  "report-daily":"calendar", "report-myDaily":"calendar-check", "report-tailorMonthly":"hard-hat", "report-auditLog":"history", growth:"trending-up",
+  "report-daily":"calendar", "report-myDaily":"calendar-check", "report-tailorMonthly":"hard-hat", "report-auditLog":"history", "report-shopDebts":"landmark", growth:"trending-up",
   settingsShop:"store", settingsFinance:"circle-dollar-sign", settingsUsers:"user-cog",
   settingsProducts:"shirt", settingsMarketing:"gift", mail:"mail-open", bot:"bot", repairs:"wrench",
 };

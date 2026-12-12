@@ -2255,7 +2255,7 @@ function renderBalancesTab(){
   // incoming pending requests
   const incoming = state.transferRequests.filter(r=>r.status==="pending" && r.toOwner===currentUser.username);
   $("incomingTransfersList").innerHTML = incoming.length ? incoming.map(r=>`
-    <div class="garment-card"><span class="tag">من ${r.fromOwner} — ${r.amount.toFixed(0)} ﷼</span>
+    <div class="garment-card"><span class="tag">من ${r.fromOwner} — ${r.amount.toFixed(0)} ﷼</span> <span class="badge ${(r.boxType || (findCashBox(r.fromBoxId)||{}).type)==="network"?"b-pending":"b-done"}" style="margin-inline-start:4px;">${(r.boxType || (findCashBox(r.fromBoxId)||{}).type)==="network"?"من صندوق شبكة":"من صندوق كاش"}</span>
       <p class="sub" style="margin:6px 0;">${r.purpose? "الغرض: "+r.purpose : "بدون غرض محدد"} — بتاريخ ${r.createdAt}</p>
       <div class="actions-row" style="margin-top:0;">
         <button class="btn btn-gold btn-sm" onclick="acceptTransferRequest('${r.id}')">استلمت المبلغ</button>
