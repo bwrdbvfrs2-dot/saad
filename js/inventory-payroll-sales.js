@@ -491,7 +491,7 @@ function renderSuppliers(){
     <span class="tag">${esc(s.name)} — ${esc(s.kind||"مورد")}${esc(s.phone?" — "+s.phone:"")}</span>${settled?` <span class="badge" style="background:var(--profit);color:#fff;margin-inline-start:6px;">مسدّد ✓</span>`:""}
     <p style="margin:6px 0;font-weight:700;color:${s.balance>0?'var(--loss)':'var(--profit)'};">المستحق له: ${s.balance.toFixed(0)} ريال</p>
     ${opening||paid ? `<p class="sub" style="margin:4px 0;">${opening?`دين سابق مسجّل: ${opening.toFixed(0)} ريال${(s.openingDebts||[]).filter(d=>d.note).map(d=>` (${esc(d.note)})`).join("")}`:""}${opening&&paid?" — ":""}${paid?`المسدّد حتى الآن: ${paid.toFixed(0)} ريال`:""}</p>` : ""}
-    ${s.balance>0 ? `
+    ${(s.balance>0 || s.kind==="إيجار") ? `
     <div class="row-3">
       <div class="field"><label>مبلغ التسديد</label><input type="number" class="supplier-pay-amount" data-sup="${s.id}" min="0" placeholder="0"></div>
       <div class="field"><label>من صندوقي</label><select class="supplier-pay-box" data-sup="${s.id}">${userBoxes(currentUser.username).map(b=>`<option value="${b.id}">${b.name} (${typeLabel(b.type)}) — ${boxTotal(b).toFixed(0)} ﷼</option>`).join("")}</select></div>
@@ -512,10 +512,34 @@ function renderSuppliers(){
     ${isAdmin ? `<div class="actions-row" style="margin-top:6px;"><button class="btn btn-ghost btn-sm" onclick="addSupplierOpeningDebt('${s.id}')">إضافة دين سابق</button>${s.balance>0.01?` <button class="btn btn-danger btn-sm" onclick="writeOffSupplierDebt('${s.id}')">إتلاف دين</button>`:""}</div>` : ""}
   </div>`;
   };
-  const owing = state.suppliers.filter(s=>!settledOf(s)), settled = state.suppliers.filter(settledOf);
-  el.innerHTML = owing.map(cardOf).join("")
-    + (settled.length ? `<details style="margin-top:12px;"><summary class="sub" style="cursor:pointer;font-weight:700;">المسددين (${settled.length}) — اضغط للعرض</summary><div style="margin-top:8px;">${settled.map(cardOf).join("")}</div></details>` : "");
+  // layout: a column of buttons on the right, the chosen card on the left.
+  // rent cards («إيجار») always get their own button; fully paid suppliers share one button «المسدّدين بالكامل»
+  const isRent = s=>s.kind==="إيجار";
+  const owing = state.suppliers.filter(s=>!settledOf(s) || isRent(s));
+  const groupSettled = state.suppliers.filter(s=>settledOf(s) && !isRent(s));
+  const paidOf = s=>(s.payments||[]).reduce((a,p)=>a+p.amount,0);
+  const keys = [...owing.map(s=>s.id), ...(groupSettled.length ? ["__settled__"] : [])];
+  if(!keys.includes(supSelectedKey)) supSelectedKey = keys[0] || null;
+  const chip = (key, icon, name, sub, status, on)=>`<button type="button" class="sup-chip${on?" on":""}" onclick="selectSupplierKey('${key}')">
+      <span class="sup-av">${icon}</span>
+      <span class="sup-txt"><b>${esc(name)}</b><small>${esc(sub)}</small></span>
+      <span class="sup-st">${status}</span></button>`;
+  const chips = owing.map(s=>{
+    const st = s.balance>0.005 ? `<span style="color:var(--loss);">● متبقي ${s.balance.toFixed(0)}</span>` : `<span style="color:var(--profit);">✓ مسدّد</span>`;
+    return chip(s.id, isRent(s) ? "🏠" : esc((s.name||"?").trim().charAt(0)), s.name, s.kind||"مورد", st, supSelectedKey===s.id);
+  }).join("")
+    + (groupSettled.length ? chip("__settled__", "✓", "المسدّدين بالكامل", `${groupSettled.length} — اضغط للعرض`, `<span style="color:var(--profit);">✓</span>`, supSelectedKey==="__settled__") : "");
+  let detail = "";
+  if(supSelectedKey==="__settled__"){
+    detail = `<div class="garment-card"><span class="tag">المسدّدين بالكامل (${groupSettled.length})</span>${groupSettled.map(s=>`<p class="sub" style="margin:6px 0;">${esc(s.name)} — ${esc(s.kind||"مورد")} — المسدّد: ${paidOf(s).toFixed(0)} ريال</p>`).join("")}</div>`;
+  } else {
+    const sel = state.suppliers.find(s=>s.id===supSelectedKey);
+    detail = sel ? cardOf(sel) : `<p class="sub">ما فيه موردين أو دائنين بعد.</p>`;
+  }
+  el.innerHTML = `<div class="sup-layout"><div class="sup-list">${chips}</div><div class="sup-detail">${detail}</div></div>`;
 }
+let supSelectedKey = null;
+function selectSupplierKey(key){ supSelectedKey = key; renderSuppliers(); }
 function readOpeningDebtInputs(){
   const amount = parseFloat(($("newSupplierDebt")||{}).value)||0, note = (($("newSupplierDebtNote")||{}).value||"").trim();
   return {amount, note};
