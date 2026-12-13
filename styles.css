@@ -680,3 +680,15 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 /* search in the debts screens */
 .debt-search-wrap{margin:0 0 10px;}
 .debt-search{width:100%;min-height:44px;}
+
+/* suppliers: buttons on one side, the chosen card on the other */
+.sup-layout{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:14px;align-items:start;}
+.sup-list{display:flex;flex-direction:column;gap:8px;}
+.sup-chip{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:var(--card,#fff);border:1px solid var(--row-line,#d6dae2);border-radius:12px;padding:8px 10px;cursor:pointer;font:inherit;color:inherit;}
+.sup-chip.on{border:2px solid var(--profit,#1d6b4f);}
+.sup-av{width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:#2b3445;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;}
+.sup-txt{display:flex;flex-direction:column;min-width:0;flex:1;}
+.sup-txt b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sup-txt small{font-size:12px;opacity:.7;}
+.sup-st{font-size:12px;font-weight:700;white-space:nowrap;}
+@media (max-width:760px){ .sup-layout{grid-template-columns:1fr;} }
