@@ -820,10 +820,14 @@ function computeOverdueLists(){
   const tomorrow = (()=>{ const d=serverDate(); d.setDate(d.getDate()+1); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })();
   const pending = allPendingGarments();
   const cutBufferDays = state.settings.cuttingOverdueDays||3;
+  // compared by calendar day (YYYY-MM-DD), not by time: a garment is late on cutting only from the day AFTER its cut deadline
+  const cutDeadlineOf = inv=>{
+    const d = new Date(inv.expectedDeliveryDate+"T00:00:00"); d.setDate(d.getDate()-cutBufferDays);
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  };
   const cuttingOverdue = pending.filter(({inv,g})=>{
     if(g.status!=="جديد" || !inv.expectedDeliveryDate) return false;
-    const cutDeadline = new Date(inv.expectedDeliveryDate); cutDeadline.setDate(cutDeadline.getDate()-cutBufferDays);
-    return serverDate() > cutDeadline;
+    return today > cutDeadlineOf(inv);
   }).sort((a,b)=> a.inv.expectedDeliveryDate.localeCompare(b.inv.expectedDeliveryDate));
   const deliveryOverdue = pending.filter(({inv})=> inv.expectedDeliveryDate && inv.expectedDeliveryDate<today)
     .sort((a,b)=> a.inv.expectedDeliveryDate.localeCompare(b.inv.expectedDeliveryDate));
