@@ -466,7 +466,9 @@ function computeMonthlyFinancials(monthLabel){
   const profitInvoiced = invoicedRevenue - cost;
   // check: the gap between the two profits = what is still owed on this month's invoices,
   // minus what was collected from older invoices this month, plus refunds of older invoices this month
-  const remainingThisMonth = state.invoices.filter(i=>i.originMonth===monthLabel).reduce((a,inv)=>a+netInvoiced(invoiceRemaining(inv)),0);
+  // both sides on the same basis: invoice total (after discounts) minus what was collected on it, each net of VAT
+  const remainingThisMonth = state.invoices.filter(i=>i.originMonth===monthLabel).reduce((a,inv)=>
+    a + netInvoiced(invoiceSaleTotal(inv) - invoiceDiscountTotal(inv)) - netCollected(invoicePaid(inv)), 0);
   const collectedFromOlder = state.invoices.filter(i=>i.originMonth!==monthLabel).reduce((a,inv)=>
     a + (inv.payments||[]).filter(p=>(p.date||"").slice(0,7)===monthLabel).reduce((s,p)=>s+netCollected((p.cash||0)+(p.network||0)),0), 0);
   const refundsOfOlder = returnsThisMonth.filter(r=>{ const inv=state.invoices.find(i=>i.id===r.invoiceId); return inv && inv.originMonth!==monthLabel; })
