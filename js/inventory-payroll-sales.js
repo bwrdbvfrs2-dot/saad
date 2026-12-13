@@ -515,8 +515,9 @@ function renderSuppliers(){
   // layout: a column of buttons on the right, the chosen card on the left.
   // rent cards («إيجار») always get their own button; fully paid suppliers share one button «المسدّدين بالكامل»
   const isRent = s=>s.kind==="إيجار";
-  const owing = state.suppliers.filter(s=>!settledOf(s) || isRent(s));
-  const groupSettled = state.suppliers.filter(s=>settledOf(s) && !isRent(s));
+  const zeroOf = s=> s.balance<0.005;
+  const owing = state.suppliers.filter(s=>isRent(s) || !zeroOf(s));
+  const groupSettled = state.suppliers.filter(s=>!isRent(s) && zeroOf(s));
   const paidOf = s=>(s.payments||[]).reduce((a,p)=>a+p.amount,0);
   const keys = [...owing.map(s=>s.id), ...(groupSettled.length ? ["__settled__"] : [])];
   if(!keys.includes(supSelectedKey)) supSelectedKey = keys[0] || null;
