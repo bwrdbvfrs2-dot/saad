@@ -207,7 +207,7 @@ function saveFixedItemEdit(i){
 }
 // a rent line («إيجار …») in the fixed costs gets its own landlord card (صاحب عقار) in الموردين والدائنين
 function ensureRentCard(item){
-  if(!item || !/إيجار/.test(item.label||"")) return;
+  if(!item || !/[إأا]يجار/.test(item.label||"")) return;
   state.suppliers = state.suppliers||[];
   if(state.suppliers.some(s=>s.linkedFixedId===item.id)) return;
   state.suppliers.push({id:newId(), name:item.label, kind:"إيجار", balance:0, openingDebts:[], payments:[], writeOffs:[], linkedFixedId:item.id});

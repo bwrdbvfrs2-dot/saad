@@ -1375,7 +1375,7 @@ async function saveDistribution(inv){
 // each month's rent lines («إيجار …») are owed to their landlord card when the month closes (once per month)
 function accrueRentForMonth(m){
   (state.settings.fixedItems||[]).forEach(item=>{
-    if(!/إيجار/.test(item.label||"") || !(item.amount>0)) return;
+    if(!/[إأا]يجار/.test(item.label||"") || !(item.amount>0)) return;
     if(typeof ensureRentCard==="function") ensureRentCard(item);
     const sup = (state.suppliers||[]).find(s=>s.linkedFixedId===item.id);
     if(!sup) return;
