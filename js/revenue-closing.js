@@ -34,6 +34,22 @@ function garmentRevenueForMonth(g, inv, monthLabel){
 function vatFactor(){ return state.settings.vatEnabled && (state.settings.vatRate||0)>0 ? 1+state.settings.vatRate/100 : 1; }
 function netCollected(amount){ return amount / vatFactor(); }
 function netInvoiced(amount){ return state.settings.pricesIncludeVat!==false ? amount / vatFactor() : amount; }
+// what happens to a deposit collected on a garment that gets cancelled. Each rule is a named option, so a shop can
+// pick its own later (setting: state.settings.cancelDepositRule). Default: refund if the garment was not cut yet.
+const CANCEL_DEPOSIT_RULES = {
+  refund_if_not_cut: g => !(g.cutDate && g.cutDate <= (g.cancelledDate || "9999-12-31")),
+  always_refund: ()=> true,
+  never_refund: ()=> false
+};
+function cancelledDepositRefunded(g){
+  const rule = CANCEL_DEPOSIT_RULES[state.settings.cancelDepositRule] || CANCEL_DEPOSIT_RULES.refund_if_not_cut;
+  return rule(g);
+}
+// one line per reason the profit went down this month (used on the closing screen and in the monthly report)
+function profitReasonText(r){
+  const v = Math.round(r.amount*100)/100;
+  return `انخفض الربح ${v} ريال بسبب ${r.text}`;
+}
 // collected profit basis: the money that came in during the month (cash + network), whatever stage the garment is in
 function garmentCollectedForMonth(g, inv, monthLabel, shareOverride){
   const share = shareOverride!==undefined ? shareOverride : garmentPriceShare(g, inv);
@@ -414,18 +430,23 @@ function networkFeesForMonth(monthLabel){
 }
 function computeMonthlyFinancials(monthLabel){
   let revenue=0, cost=0, garmentsCut=0;
+  const profitReasons=[]; let cancelReversalOld=0;
   state.invoices.forEach(inv=>{
     inv.garments.forEach(g=>{
       if(g.status==="ملغي"){
         // clean reversal if never cut; permanent fabric+fixed-share loss if it WAS cut before cancellation
         if(g.cutDate && g.cutDate.slice(0,7)===monthLabel) cost += garmentFabricCost(g) + currentFixedShare(0, monthLabel);
-        if(g.cancelledDate && g.cancelledDate.slice(0,7)===monthLabel){
+        if(g.cancelledDate && g.cancelledDate.slice(0,7)===monthLabel && cancelledDepositRefunded(g)){
           // revenue that had been recognized in EARLIER months is reversed as a return/loss THIS month
           // (a cancelled garment is skipped entirely in its own and later months, so anything dated
           // from this month on was never counted and must not be taken off again)
           const alreadyRecognized = (inv.payments||[]).filter(p=>(p.date||"").slice(0,7) < monthLabel)
             .reduce((a,p)=>a+((p.cash||0)+(p.network||0))*garmentShareAtCancellation(g, inv), 0);
           revenue -= netCollected(alreadyRecognized);
+          if(alreadyRecognized){
+            profitReasons.push({amount:netCollected(alreadyRecognized), text:`ترجيع عربون فاتورة رقم ${inv.number}`});
+            if(inv.originMonth!==monthLabel) cancelReversalOld += netCollected(alreadyRecognized);
+          }
         }
         return;
       }
@@ -452,7 +473,10 @@ function computeMonthlyFinancials(monthLabel){
   cost -= excessSalesProfit;
   // returns are taken from the month they are recorded in (refund money leaves that month)
   const returnsThisMonth = (state.invoiceReturns||[]).filter(r=>(r.date||"").slice(0,7)===monthLabel);
-  returnsThisMonth.forEach(r=>{ revenue -= netCollected(r.refundAmount||0); });
+  returnsThisMonth.forEach(r=>{
+    revenue -= netCollected(r.refundAmount||0);
+    if(r.refundAmount) profitReasons.push({amount:netCollected(r.refundAmount), text:`مرتجع فاتورة رقم ${r.invoiceNumber||""}`});
+  });
   // invoiced basis: this month's invoices at their totals, minus discounts, minus their returns recorded this month
   let invoicedRevenue = 0;
   state.invoices.filter(i=>i.originMonth===monthLabel).forEach(inv=>{
@@ -473,9 +497,9 @@ function computeMonthlyFinancials(monthLabel){
     a + (inv.payments||[]).filter(p=>(p.date||"").slice(0,7)===monthLabel).reduce((s,p)=>s+netCollected((p.cash||0)+(p.network||0)),0), 0);
   const refundsOfOlder = returnsThisMonth.filter(r=>{ const inv=state.invoices.find(i=>i.id===r.invoiceId); return inv && inv.originMonth!==monthLabel; })
     .reduce((a,r)=>a+netCollected(r.refundAmount||0),0);
-  const profitGapExpected = remainingThisMonth - collectedFromOlder + refundsOfOlder;
+  const profitGapExpected = remainingThisMonth - collectedFromOlder + refundsOfOlder + cancelReversalOld;
   const profitGapActual = profitInvoiced - profit; // invoiced is the larger one: the gap is what is still owed
-  return {revenue, invoicedRevenue, cost, profit, profitInvoiced, profitGapExpected, profitGapActual, profitCheckOk: Math.abs(profitGapActual-profitGapExpected)<1,
+  return {revenue, invoicedRevenue, cost, profit, profitInvoiced, profitReasons, profitGapExpected, profitGapActual, profitCheckOk: Math.abs(profitGapActual-profitGapExpected)<1,
     garmentsCut, generalExpenses, operationalLosses, giftsCost, networkFees, salesProfit, excessSalesProfit, repairsRevenue:repairs.revenue, repairsCount:repairs.count};
 }
 function totalPendingCustody(){
@@ -737,7 +761,7 @@ function renderSensitiveFinancials(){
     <div class="stat-card cost"><div class="lbl">منها: مصاريف عامة (غير مرتبطة برصيد إرشادي)</div><div class="val">${monthlyFin.generalExpenses.toFixed(0)} ﷼</div></div>
     <div class="stat-card cost"><div class="lbl">منها: عمولة الشبكة (خصم البنك)</div><div class="val">${(monthlyFin.networkFees||0).toFixed(2)} ﷼</div></div>
     <div class="stat-card profit"><div class="lbl">صافي الأرباح المحقّقة (الشهر الحالي)</div><div class="val" style="color:${monthlyFin.profit>=0?'var(--profit)':'var(--loss)'}">${monthlyFin.profit.toFixed(0)} ﷼</div></div>
-    <div class="stat-card profit"><div class="lbl">ربح الفواتير المفوترة (الشهر الحالي)</div><div class="val">${monthlyFin.profitInvoiced.toFixed(0)} ﷼</div><div class="sub" style="font-size:12px;color:${monthlyFin.profitCheckOk?'var(--profit)':'var(--loss)'};">فحص الفرق بين الربحين: ${monthlyFin.profitCheckOk?'مطابق ✓':`غير مطابق (الفرق ${monthlyFin.profitGapActual.toFixed(0)} والمتوقع ${monthlyFin.profitGapExpected.toFixed(0)})`}</div></div>
+    <div class="stat-card profit"><div class="lbl">ربح الفواتير المفوترة (الشهر الحالي)</div><div class="val">${monthlyFin.profitInvoiced.toFixed(0)} ﷼</div><div class="sub" style="font-size:12px;color:${monthlyFin.profitCheckOk?'var(--profit)':'var(--loss)'};">فحص الفرق بين الربحين: ${monthlyFin.profitCheckOk?'مطابق ✓':`غير مطابق (الفرق ${monthlyFin.profitGapActual.toFixed(0)} والمتوقع ${monthlyFin.profitGapExpected.toFixed(0)})`}</div>${monthlyFin.profitReasons.map(r=>`<p class="sub" style="font-size:12px;margin:2px 0;">${esc(profitReasonText(r))}</p>`).join("")}</div>
     <div class="stat-card count"><div class="lbl">عدد الفواتير (الشهر الحالي)</div><div class="val">${curInvoicesCount} فاتورة / ${curGarmentsCount} ثوب</div></div>
     <div class="stat-card" style="border-color:var(--gold-soft);"><div class="lbl">أمانات معلّقة (عربونات لم تتحرر بعد)</div><div class="val" style="color:var(--gold-soft);">${pendingCustody.toFixed(0)} ﷼</div></div>
     <div class="stat-card sales"><div class="lbl">إجمالي قيمة الفواتير الصادرة (هذا الشهر)</div><div class="val">${issued.total.toFixed(0)} ﷼</div></div>
@@ -1458,7 +1482,7 @@ async function closeMonthNow(m){
     - (state.salesReturns||[]).filter(r=>inMonth(r.date)).reduce((a,r)=>a+(r.refundAmount||0),0);
   state.closingReports.push({
     monthLabel:m, closedAt:serverDate().toISOString(), invoicedTotal:monthlyFin.invoicedRevenue, costTotal:monthlyFin.cost, collectedTotal,
-    profitInvoiced: monthlyFin.profitInvoiced, profitCollected: monthlyFin.profit,
+    profitInvoiced: monthlyFin.profitInvoiced, profitCollected: monthlyFin.profit, profitReasons: monthlyFin.profitReasons.map(r=>profitReasonText(r)),
     garmentCount, embroCount, embroRevenue, invoiceCount: invs.length, pendingCustodyCarried,
     readyCount, overdueCount, sewnCount: sewnCountForMonth(m).total,
   });

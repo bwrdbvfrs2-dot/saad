@@ -21,6 +21,8 @@ const {open, login} = require('./harness');
       state.invoices.push(I({originMonth:'2026-10', date:'2026-10-02', garments:[G({price:300, status:'قص', cutDate:'2026-10-03'})], payments:[{date:'2026-10-02', cash:200, network:0, discount:50}]}));`},
     {name:'6. إلغاء ثوب بعد عربون في شهر سابق', month:'2026-10', build:`
       state.invoices.push(I({originMonth:'2026-09', date:'2026-09-03', garments:[G({price:200, status:'ملغي', cancelledDate:'2026-10-10'}), G({price:100, status:'جديد'})], payments:[{date:'2026-09-03', cash:150, network:0, discount:0}]}));`},
+    {name:'6b. إلغاء ثوب انقص بعد عربون (العربون يبقى للمحل)', month:'2026-10', build:`
+      state.invoices.push(I({originMonth:'2026-09', date:'2026-09-03', garments:[G({price:200, status:'ملغي', cutDate:'2026-09-20', cancelledDate:'2026-10-10'}), G({price:100, status:'جديد'})], payments:[{date:'2026-09-03', cash:150, network:0, discount:0}]}));`},
     {name:'7. تكاليف (بند ثابت)', month:'2026-10', fixed:[{id:'f1', label:'إيجار', amount:600}], build:`
       state.invoices.push(I({originMonth:'2026-10', date:'2026-10-02', garments:[G({price:300, status:'قص', cutDate:'2026-10-03'})], payments:[{date:'2026-10-02', cash:300, network:0, discount:0}]}));`},
   ];
@@ -42,9 +44,10 @@ const {open, login} = require('./harness');
       window.__reset(c);
       try{ eval(c.build); } catch(e){ return {error: e.message}; }
       const f = computeMonthlyFinancials(c.month);
-      return {profit:f.profit, invoiced:f.profitInvoiced, gap:f.profitGapActual, expected:f.profitGapExpected, ok:f.profitCheckOk};
+      return {profit:f.profit, invoiced:f.profitInvoiced, gap:f.profitGapActual, expected:f.profitGapExpected, ok:f.profitCheckOk, reasons:f.profitReasons.map(x=>x.text+' ('+(Math.round(x.amount*100)/100)+')')};
     }, {c:{month:c.month, vat:c.vat, incl:c.incl, fixed:c.fixed, build:c.build}});
     rows.push({name:c.name, ...r});
+    if(r.reasons) console.log('   أسباب نقص الربح ('+c.name+'): '+(r.reasons.join(' | ')||'لا يوجد'));
   }
 
   console.log('\n| الحالة | ربح المقبوض | ربح المفوتر | الفرق | المتوقع | النتيجة |');

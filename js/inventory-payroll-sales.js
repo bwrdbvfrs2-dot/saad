@@ -2480,6 +2480,7 @@ function closingSummaryHtml(monthLabel){
       ${row("ثياب تم تفصيلها بالشهر", (()=>{ const t = sewnCountText(r.monthLabel); return `${r.sewnCount!==undefined?r.sewnCount:t.total} ثوب${t.detail?` (${esc(t.detail)})`:""}`; })())}
       ${row("المفوتر", sar(r.invoicedTotal))}${row("التكلفة", sar(r.costTotal))}${row("الربح (مفوتر)", sar(r.profitInvoiced))}
       ${row("المقبوض فعلياً", sar(r.collectedTotal))}${row("الربح (مقبوض)", sar(r.profitCollected))}
+      ${(r.profitReasons||[]).length ? row("أسباب نقص الربح", (r.profitReasons||[]).map(x=>esc(x)).join(" — ")) : ""}
       ${row("التطريز", `${r.embroCount||0} ثوب — ${sar(r.embroRevenue)}`)}
       ${r.readyCount!==undefined?row("ثياب جاهزة ما انسلّمت وقت الإقفال", r.readyCount):""}${r.overdueCount!==undefined?row("ثياب متأخرة وقت الإقفال", r.overdueCount):""}
       ${r.pendingCustodyCarried>0.01?row("أمانات معلّقة مرحّلة", sar(r.pendingCustodyCarried)):""}
