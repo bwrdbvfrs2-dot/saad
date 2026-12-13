@@ -34,6 +34,11 @@ function garmentRevenueForMonth(g, inv, monthLabel){
 function vatFactor(){ return state.settings.vatEnabled && (state.settings.vatRate||0)>0 ? 1+state.settings.vatRate/100 : 1; }
 function netCollected(amount){ return amount / vatFactor(); }
 function netInvoiced(amount){ return state.settings.pricesIncludeVat!==false ? amount / vatFactor() : amount; }
+// collected profit basis: the money that came in during the month (cash + network), whatever stage the garment is in
+function garmentCollectedForMonth(g, inv, monthLabel, shareOverride){
+  const share = shareOverride!==undefined ? shareOverride : garmentPriceShare(g, inv);
+  return (inv.payments||[]).filter(p=>(p.date||"").slice(0,7)===monthLabel).reduce((a,p)=>a+((p.cash||0)+(p.network||0))*share,0);
+}
 function garmentPendingCustody(g, inv){
   // amount collected so far but NOT yet recognized as revenue (still جديد, not cut)
   if(g.cutDate) return 0;
@@ -414,17 +419,17 @@ function computeMonthlyFinancials(monthLabel){
       if(g.status==="ملغي"){
         // clean reversal if never cut; permanent fabric+fixed-share loss if it WAS cut before cancellation
         if(g.cutDate && g.cutDate.slice(0,7)===monthLabel) cost += garmentFabricCost(g) + currentFixedShare(0, monthLabel);
-        if(g.cancelledDate && g.cancelledDate.slice(0,7)===monthLabel && g.cutDate){
+        if(g.cancelledDate && g.cancelledDate.slice(0,7)===monthLabel){
           // revenue that had been recognized in EARLIER months is reversed as a return/loss THIS month
           // (a cancelled garment is skipped entirely in its own and later months, so anything dated
           // from this month on was never counted and must not be taken off again)
-          const alreadyRecognized = garmentRevenueEvents(g, inv, garmentShareAtCancellation(g, inv))
-            .filter(e=>e.month < monthLabel).reduce((a,e)=>a+e.amount,0);
+          const alreadyRecognized = (inv.payments||[]).filter(p=>(p.date||"").slice(0,7) < monthLabel)
+            .reduce((a,p)=>a+((p.cash||0)+(p.network||0))*garmentShareAtCancellation(g, inv), 0);
           revenue -= netCollected(alreadyRecognized);
         }
         return;
       }
-      revenue += netCollected(garmentRevenueForMonth(g, inv, monthLabel));
+      revenue += netCollected(garmentCollectedForMonth(g, inv, monthLabel));
       cost += garmentCostForMonth(g, inv, monthLabel);
       if(g.cutDate && g.cutDate.slice(0,7)===monthLabel) garmentsCut++;
     });
