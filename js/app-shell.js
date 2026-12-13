@@ -355,6 +355,8 @@ function normalizeState(){
     if(u.wageChild===undefined) u.wageChild=0;
     if(u.wageChildSmall===undefined) u.wageChildSmall=0;
   });
+  // every rent line («إيجار …») in the fixed costs has its landlord card (صاحب عقار): older lines get theirs here
+  if(typeof ensureRentCard==="function") (state.settings.fixedItems||[]).forEach(item=>ensureRentCard(item));
   assignVoucherNumbers();
 }
 // every riyal in or out of a box carries a serial: cash taken (an invoice / sales / repair payment, a debt
