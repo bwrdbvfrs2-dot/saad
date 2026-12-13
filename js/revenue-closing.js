@@ -605,13 +605,14 @@ function computeIssuedInvoicesStats(monthLabel){
   // remaining = what customers still actually owe, invoice by invoice (discounts and returns included):
   // it was total − paid, so a returned invoice's payment (its total drops to 0) and every discount
   // made the month's remaining look smaller than the real debt
-  let total=0, paid=0, remaining=0;
+  let total=0, paid=0, remaining=0, discount=0;
   state.invoices.filter(i=>i.originMonth===monthLabel).forEach(inv=>{
     total += invoiceSaleTotal(inv);
+    discount += invoiceDiscountTotal(inv);
     paid += invoicePaid(inv) - invoiceRefunded(inv);
     remaining += Math.max(0, invoiceRemaining(inv));
   });
-  return {total, paid, remaining};
+  return {total, paid, remaining, discount};
 }
 // where a month's cost figure comes from, item by item — the same pieces computeMonthlyFinancials adds up
 function monthlyCostBreakdown(monthLabel, opts={}){
@@ -776,7 +777,7 @@ function renderSensitiveFinancials(){
     <div class="stat-card profit"><div class="lbl">ربح الفواتير المفوترة (الشهر الحالي)</div><div class="val">${monthlyFin.profitInvoiced.toFixed(0)} ﷼</div><div class="sub" style="font-size:12px;color:${monthlyFin.profitCheckOk?'var(--profit)':'var(--loss)'};">فحص الفرق بين الربحين: ${monthlyFin.profitCheckOk?'مطابق ✓':`غير مطابق (الفرق ${monthlyFin.profitGapActual.toFixed(0)} والمتوقع ${monthlyFin.profitGapExpected.toFixed(0)})`}</div>${monthlyFin.profitReasons.map(r=>`<p class="sub" style="font-size:12px;margin:2px 0;">${esc(profitReasonText(r))}</p>`).join("")}</div>
     <div class="stat-card count"><div class="lbl">عدد الفواتير (الشهر الحالي)</div><div class="val">${curInvoicesCount} فاتورة / ${curGarmentsCount} ثوب</div></div>
     <div class="stat-card" style="border-color:var(--gold-soft);"><div class="lbl">أمانات معلّقة (عربونات لم تتحرر بعد)</div><div class="val" style="color:var(--gold-soft);">${pendingCustody.toFixed(0)} ﷼</div></div>
-    <div class="stat-card sales"><div class="lbl">إجمالي قيمة الفواتير الصادرة (هذا الشهر)</div><div class="val">${issued.total.toFixed(0)} ﷼</div></div>
+    <div class="stat-card sales"><div class="lbl">إجمالي قيمة الفواتير الصادرة (هذا الشهر)</div><div class="val">${issued.total.toFixed(0)} ﷼</div><div class="sub" style="font-size:12px;">منها خصومات ${issued.discount.toFixed(0)} ﷼، صافي بعد الخصم ${(issued.total-issued.discount).toFixed(0)} ﷼</div></div>
     <div class="stat-card" style="border-color:var(--gold-soft);"><div class="lbl">عربون الفواتير الصادرة (هذا الشهر)</div><div class="val" style="color:var(--gold-soft);">${issued.paid.toFixed(0)} ﷼</div></div>
     <div class="stat-card cost"><div class="lbl">باقي الفواتير الصادرة (هذا الشهر)</div><div class="val">${fmtSar(issued.remaining)} ﷼</div></div>
     <div class="stat-card"><div class="lbl">جاهزة للبيع (لكل الفترات)</div><div class="val" style="font-size:16px;">${rfs.all.length} ثوب<br><span style="font-size:12px;color:var(--muted);">${rfs.allTotal.toFixed(0)} ﷼ مشطوبة</span></div></div>
