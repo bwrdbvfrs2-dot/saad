@@ -1372,9 +1372,24 @@ async function saveDistribution(inv){
 // automatic end-of-month close (no prompt, runs silently on login — see checkAutoCloseMonth).
 // Never mutates state.users/state.permissions, so it's safe to save from any signed-in user,
 // not just an admin.
+// each month's rent lines («إيجار …») are owed to their landlord card when the month closes (once per month)
+function accrueRentForMonth(m){
+  (state.settings.fixedItems||[]).forEach(item=>{
+    if(!/إيجار/.test(item.label||"") || !(item.amount>0)) return;
+    if(typeof ensureRentCard==="function") ensureRentCard(item);
+    const sup = (state.suppliers||[]).find(s=>s.linkedFixedId===item.id);
+    if(!sup) return;
+    const note = `إيجار شهر ${m}`;
+    sup.openingDebts = sup.openingDebts||[];
+    if(sup.openingDebts.some(d=>d.note===note)) return;
+    sup.openingDebts.push({id:newId(), date:todayStr(), amount:item.amount, note, recordedBy:"إقفال الشهر"});
+    sup.balance = (sup.balance||0) + item.amount;
+  });
+}
 async function closeMonthNow(m){
   if(isMonthClosed(m)) return false;
   const stateSnapshot = JSON.parse(JSON.stringify(state));
+  accrueRentForMonth(m);
   const invs = state.invoices.filter(i=>i.originMonth===m);
   const monthlyFin = computeMonthlyFinancials(m);
   const readyCount = totalReadyGarmentsCount(); // snapshot BEFORE status mutation below turns undelivered "جاهز" garments into "معلقة"
