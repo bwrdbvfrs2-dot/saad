@@ -472,7 +472,7 @@ function computeMonthlyFinancials(monthLabel){
   const refundsOfOlder = returnsThisMonth.filter(r=>{ const inv=state.invoices.find(i=>i.id===r.invoiceId); return inv && inv.originMonth!==monthLabel; })
     .reduce((a,r)=>a+netCollected(r.refundAmount||0),0);
   const profitGapExpected = remainingThisMonth - collectedFromOlder + refundsOfOlder;
-  const profitGapActual = profit - profitInvoiced;
+  const profitGapActual = profitInvoiced - profit; // invoiced is the larger one: the gap is what is still owed
   return {revenue, invoicedRevenue, cost, profit, profitInvoiced, profitGapExpected, profitGapActual, profitCheckOk: Math.abs(profitGapActual-profitGapExpected)<1,
     garmentsCut, generalExpenses, operationalLosses, giftsCost, networkFees, salesProfit, excessSalesProfit, repairsRevenue:repairs.revenue, repairsCount:repairs.count};
 }
