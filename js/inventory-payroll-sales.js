@@ -567,7 +567,13 @@ async function paySupplierOnce(supId){
   const boxSel = document.querySelector(`.supplier-pay-box[data-sup="${supId}"]`);
   const amount = parseFloat(amtInp.value)||0;
   if(amount<=0){ showToast("أدخل مبلغ صحيح"); return; }
-  if(amount - s.balance > 0.01){ showToast(`المبلغ أكبر من المستحق (${s.balance.toFixed(0)} ريال)`); return; }
+  // more than is owed: the extra becomes a «رصيد مقدّم» (advance) with the supplier, used up by the next purchases/debts.
+  // the manager confirms it with the password, because it leaves a credit on the card
+  const advance = amount - s.balance > 0.01 ? amount - s.balance : 0;
+  if(advance > 0.01){
+    if(!currentUser || currentUser.role!=="مدير"){ showToast("الدفع أكبر من المستحق — للمدير فقط (رصيد مقدّم)"); return; }
+    if(!await confirmWithPassword(`المبلغ أكبر من المستحق بـ${fmtSar(advance)} ريال.\nالزيادة تُسجّل «رصيد مقدّم» لـ${s.name} وتنخصم من الفواتير والدفعات الجاية.\nأدخل كلمة مرورك للتأكيد.`)) return;
+  }
   const box = findCashBox(boxSel.value);
   if(!box){ showToast("اختر صندوق الدفع"); return; }
   if(boxTotal(box) < amount){ showToast(`الرصيد غير كافٍ بالصندوق (المتاح ${boxTotal(box).toFixed(0)} ريال)`); return; }
@@ -575,7 +581,7 @@ async function paySupplierOnce(supId){
   box.balance -= amount; s.balance -= amount;
   s.payments = s.payments||[];
   // the سند صرف number comes from the payments counter, as every other payment voucher (the snapshot restores it on failure)
-  const payment = {id:newId(), date:todayStr(), amount, boxId:box.id, recordedBy:currentUser.username, voucherNo:nextPaymentVoucherNo(), balanceAfter:s.balance};
+  const payment = {id:newId(), date:todayStr(), amount, boxId:box.id, recordedBy:currentUser.username, voucherNo:nextPaymentVoucherNo(), balanceAfter:s.balance, ...(advance>0.01 ? {advanceAmount:advance} : {})};
   s.payments.push(payment);
   if(await saveStateWithRollback(snapshot)){
     logAudit("supplier_paid", {supplierName:s.name, amount});
