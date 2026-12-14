@@ -528,23 +528,18 @@ function renderSuppliers(){
   const paidOf = s=>(s.payments||[]).reduce((a,p)=>a+p.amount,0);
   const keys = [...owing.map(s=>s.id), ...(groupSettled.length ? ["__settled__"] : [])];
   if(!keys.includes(supSelectedKey)) supSelectedKey = keys[0] || null;
-  const chip = (key, icon, name, sub, status, on)=>`<button type="button" class="sup-chip${on?" on":""}" onclick="selectSupplierKey('${key}')">
-      <span class="sup-av">${icon}</span>
-      <span class="sup-txt"><b>${esc(name)}</b><small>${esc(sub)}</small></span>
-      <span class="sup-st">${status}</span></button>`;
-  const chips = owing.map(s=>{
-    const st = s.balance>0.005 ? `<span style="color:var(--loss);">● متبقي ${s.balance.toFixed(0)}</span>` : `<span style="color:var(--profit);">✓ مسدّد</span>`;
-    return chip(s.id, isRent(s) ? "🏠" : esc((s.name||"?").trim().charAt(0)), s.name, s.kind||"مورد", st, supSelectedKey===s.id);
-  }).join("")
-    + (groupSettled.length ? chip("__settled__", "✓", "المسدّدين بالكامل", `${groupSettled.length} — اضغط للعرض`, `<span style="color:var(--profit);">✓</span>`, supSelectedKey==="__settled__") : "");
-  let detail = "";
-  if(supSelectedKey==="__settled__"){
-    detail = `<div class="garment-card"><span class="tag">المسدّدين بالكامل (${groupSettled.length})</span>${groupSettled.map(s=>`<p class="sub" style="margin:6px 0;">${esc(s.name)} — ${esc(s.kind||"مورد")} — المسدّد: ${paidOf(s).toFixed(0)} ريال</p>`).join("")}</div>`;
-  } else {
-    const sel = state.suppliers.find(s=>s.id===supSelectedKey);
-    detail = sel ? cardOf(sel) : `<p class="sub">ما فيه موردين أو دائنين بعد.</p>`;
-  }
-  el.innerHTML = `<div class="sup-layout"><div class="sup-list">${chips}</div><div class="sup-detail">${detail}</div></div>`;
+  // one line per supplier (name, status, arrow); the card (payments, debts, forms) opens under the line
+  const rowFor = s=>{
+    const st = s.balance>0.005 ? `<span style="color:var(--loss);">● متبقي ${fmtSar(s.balance)} ﷼</span>` : `<span style="color:var(--profit);">✓ مسدّد</span>`;
+    return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td><b>${esc(s.name)}</b></td><td>${esc(s.kind||"مورد")}</td><td class="debt-desk">${esc(s.phone||"—")}</td><td>${st}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail" style="display:none;"><td colspan="5"><div class="sup-open">${cardOf(s)}</div></td></tr>`;
+  };
+  const groupRow = groupSettled.length ? `<tr class="debt-line" onclick="toggleDebtRow(this)"><td><b>المسدّدين بالكامل</b></td><td>—</td><td class="debt-desk">—</td><td><span style="color:var(--profit);">✓ ${groupSettled.length} ${groupSettled.length===1?"مورد":"موردين"}</span></td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail" style="display:none;"><td colspan="5"><div class="sup-open">${groupSettled.map(s=>`<p class="sub" style="margin:6px 0;">${esc(s.name)} — ${esc(s.kind||"مورد")} — المسدّد: ${paidOf(s).toFixed(0)} ريال</p>`).join("")}</div></td></tr>` : "";
+  const rows = owing.map(rowFor).join("") + groupRow;
+  el.innerHTML = (owing.length || groupSettled.length)
+    ? `<div class="table-wrap"><table class="sup-table"><thead><tr><th>الاسم</th><th>النوع</th><th class="debt-desk">الجوال</th><th>الحالة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : `<p class="sub">ما فيه موردين أو دائنين بعد.</p>`;
 }
 let supSelectedKey = null;
 function selectSupplierKey(key){ supSelectedKey = key; renderSuppliers(); }
@@ -2293,8 +2288,10 @@ function renderBalancesTab(){
   // admin: full cross-user boxes overview
   $("adminAllBoxesWrap").style.display = isAdmin ? "" : "none";
   if(isAdmin){
+    // one line per box (box, balance, arrow); the user and the type open under the line on the phone
     $("allBoxesBody").innerHTML = state.cashBoxes.map(b=>
-      `<tr><td>${b.owner}</td><td>${b.name}${b.isMain?" (رئيسي)":""}</td><td>${typeLabel(b.type)}</td><td>${fmtSar(boxTotal(b))} ﷼</td></tr>`
+      `<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td class="debt-desk">${b.owner}</td><td>${b.name}${b.isMain?" (رئيسي)":""}</td><td class="debt-desk">${typeLabel(b.type)}</td><td class="amt-cell">${fmtSar(boxTotal(b))} ﷼</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`المستخدم: ${esc(b.owner)}`, `النوع: ${typeLabel(b.type)}`])}</div></td></tr>`
     ).join("");
   }
 

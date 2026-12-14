@@ -869,3 +869,24 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
   tr.line-desk-none:hover td{background:none;}
   tr.debt-detail.line-desk-none{display:none !important;}
 }
+/* all-boxes list: box, balance and arrow on the phone; the user and the type open under the line */
+@media (max-width:600px){
+  .bal-table{table-layout:fixed;width:100%;min-width:0;}
+  .bal-table td{white-space:normal;}
+  .bal-table th{white-space:nowrap;}
+  .bal-table th:nth-child(2),.bal-table td:nth-child(2){width:52%;}
+  .bal-table th:nth-child(4),.bal-table td:nth-child(4){width:38%;}
+  .bal-table th:last-child,.bal-table td:last-child{width:10%;text-align:end;}
+}
+/* suppliers list: name, status and arrow on the phone; the supplier's card opens under the line */
+.sup-open{min-width:0;}
+@media (max-width:600px){
+  .sup-table{table-layout:fixed;width:100%;min-width:0;}
+  .sup-table td{white-space:normal;}
+  .sup-table th{white-space:nowrap;}
+  .sup-table th:nth-child(1),.sup-table td:nth-child(1){width:42%;}
+  .sup-table th:nth-child(2),.sup-table td:nth-child(2){width:14%;}
+  .sup-table th:nth-child(4),.sup-table td:nth-child(4){width:34%;white-space:nowrap;}
+  .sup-table th:last-child,.sup-table td:last-child{width:10%;text-align:end;}
+}
+.sup-open .tag{position:static !important;display:inline-block;margin:0 0 8px;}
