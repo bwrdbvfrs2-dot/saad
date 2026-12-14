@@ -160,15 +160,23 @@ function renderCustomers(){
     const cust = findCustomerByMobile(c.mobile);
     const individual = cust ? cust.individuals.find(i=>i.name===c.name) : null;
     const displayCode = individual ? individual.subCode : (cust ? cust.code : "—");
-    let loyaltyCell;
+    // the column shows the tier (or VIP) only; the points and the VIP switch open under the line
+    let tierCell, loyaltyDetail;
     if(cust && cust.vip){
-      loyaltyCell = isAdmin ? `<label style="display:flex;align-items:center;gap:4px;font-size:12px;">VIP <input type="checkbox" class="cust-vip-toggle" data-mobile="${c.mobile}" checked></label>` : `VIP`;
+      tierCell = "VIP";
+      loyaltyDetail = isAdmin ? `<label style="display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;">VIP <input type="checkbox" class="cust-vip-toggle" data-mobile="${c.mobile}" checked></label>` : `VIP`;
     } else {
       const tier = customerTier(c.mobile);
       const pts = cust ? (cust.loyaltyPoints||0) : 0;
-      loyaltyCell = `${tierLabel(tier)}<br><span class="sub">${pts} نقطة</span>${isAdmin?`<br><label style="display:flex;align-items:center;gap:4px;font-size:11px;"><input type="checkbox" class="cust-vip-toggle" data-mobile="${c.mobile}"> اجعله VIP</label>`:""}`;
+      tierCell = tierLabel(tier);
+      loyaltyDetail = `${pts} نقطة${isAdmin?` <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;margin-inline-start:8px;"><input type="checkbox" class="cust-vip-toggle" data-mobile="${c.mobile}"> اجعله VIP</label>`:""}`;
     }
-    html.push(`<tr><td>${esc(displayCode)}</td><td>${esc(c.name)} ${c.mobile?`<a href="${waLink(c.mobile)}" target="_blank" class="icon-btn" title="فتح واتساب"><i data-lucide="message-circle"></i></a>`:""}</td><td>${esc(c.mobile)}</td><td>${c.lastDate||"—"}</td><td>${c.count}</td><td>${loyaltyCell}</td><td><button class="btn btn-ghost btn-sm" onclick="showCustomerReport('${c.mobile}','${esc(c.name).replace(/'/g,"\\'")}')">تقرير المستفيد</button> ${waBtn}</td></tr>`);
+    // one line per customer (code, name, invoices, arrow); the mobile, last invoice and loyalty show under the line on the phone,
+    // and the report / WhatsApp buttons show under it on both screens
+    const reportBtn = `<button class="btn btn-ghost btn-sm" onclick="showCustomerReport('${c.mobile}','${esc(c.name).replace(/'/g,"\\'")}')">تقرير المستفيد</button>`;
+    const waIcon = c.mobile ? `<a href="${waLink(c.mobile)}" target="_blank" class="icon-btn" title="فتح واتساب"><i data-lucide="message-circle"></i></a>` : "";
+    html.push(`<tr class="debt-line" onclick="toggleDebtRow(this)"><td class="cust-code">${esc(displayCode)}</td><td>${esc(c.name)}</td><td class="debt-desk">${esc(c.mobile)}</td><td class="debt-desk">${c.lastDate||"—"}</td><td>${c.count}</td><td class="debt-desk">${tierCell}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail" style="display:none;"><td colspan="7"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`الجوال: ${esc(c.mobile)}`, `آخر فاتورة: ${c.lastDate||"—"}`, `الولاء: ${tierCell}`])}</div><div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([loyaltyDetail])}</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${reportBtn}${waIcon}${waBtn}</div></td></tr>`);
   });
   tbody.innerHTML = html.join("");
   document.querySelectorAll(".cust-vip-toggle").forEach(cb=> cb.addEventListener("change", ()=>{

@@ -837,3 +837,15 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 }
 /* details: one fact per line, wrapping inside the row (no clipping on the phone) */
 .fact-line{white-space:normal;overflow-wrap:anywhere;line-height:1.7;}
+.fact-line label{display:inline-flex !important;align-items:center;gap:4px;}
+/* customers list: code, name, invoices and arrow on the phone; mobile, last invoice and loyalty open under the line, with the buttons */
+@media (max-width:600px){
+  .cust-table{table-layout:fixed;width:100%;min-width:0;}
+  .cust-table td{white-space:normal;}
+  .cust-table th{white-space:nowrap;}
+  .cust-table th:nth-child(1),.cust-table td:nth-child(1){width:16%;}
+  .cust-table th:nth-child(2),.cust-table td:nth-child(2){width:52%;}
+  .cust-table th:nth-child(5),.cust-table td:nth-child(5){width:22%;}
+  .cust-table th:last-child,.cust-table td:last-child{width:10%;text-align:end;}
+}
+.cust-table td.cust-code{white-space:nowrap;}
