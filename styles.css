@@ -692,3 +692,6 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 .sup-txt small{font-size:12px;opacity:.7;}
 .sup-st{font-size:12px;font-weight:700;white-space:nowrap;}
 @media (max-width:760px){ .sup-layout{grid-template-columns:1fr;} }
+
+/* half-year and year table: fits the phone width (the numbers wrap, the text is smaller) */
+.rollup-table th,.rollup-table td{padding:6px 7px;font-size:12px;white-space:normal;}

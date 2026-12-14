@@ -841,18 +841,27 @@ function groupRowsByInvoice(rows){
   rows.forEach(r=>{ const k = r.inv.id; if(!map.has(k)) map.set(k, {inv:r.inv, items:[]}); map.get(k).items.push(r); });
   return [...map.values()];
 }
+// the «عرض الكل» toggle redraws the same dashboard with the same options
+window.overdueShowAll = window.overdueShowAll || {};
+function toggleOverdueAll(title){
+  window.overdueShowAll[title] = !window.overdueShowAll[title];
+  const a = window.lastOverdueArgs || [];
+  renderOverdueDashboard(a[0], a[1]);
+}
 function renderOverdueDashboard(targetId, withOpenBtn){
+  window.lastOverdueArgs = [targetId, withOpenBtn];
   const el = $(targetId||"overdueDashboard");
   if(!el) return;
   const {cuttingOverdue, deliveryOverdue, dueToday, dueTomorrow} = computeOverdueLists();
   const panel = (title, rows, emptyMsg, reasonFn)=>{
-    // one row per invoice, with how many of its thobes are in the list
+    // one row per invoice, with how many of its thobes are in the list; the first 15 show, the rest on «عرض الكل»
     const groups = groupRowsByInvoice(rows);
+    const showAll = !!(window.overdueShowAll && window.overdueShowAll[title]);
     let html = `<div class="garment-card"><span class="tag">${title} (${groups.length} فاتورة)</span>`;
     if(!groups.length){ html += `<p class="sub" style="margin-top:8px;">${emptyMsg}</p>`; }
     else {
       html += `<div class="table-wrap" style="margin-top:8px;"><table><thead><tr><th>فاتورة</th><th>المستفيد</th><th>التاريخ</th><th>الحالة</th>${reasonFn?"<th>سبب التأخير</th>":""}${withOpenBtn?"<th></th>":""}</tr></thead><tbody>`;
-      groups.slice(0,15).forEach(({inv,items})=>{
+      (showAll ? groups : groups.slice(0,15)).forEach(({inv,items})=>{
         const g = items[0].g;
         const sameStatus = items.every(x=>x.g.status===g.status);
         const st = STATUSES.find(s=>s.v===g.status);
@@ -860,7 +869,7 @@ function renderOverdueDashboard(targetId, withOpenBtn){
         html += `<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${inv.expectedDeliveryDate||inv.date}</td><td>${statusCell}</td>${reasonFn?`<td class="sub">${reasonFn({inv,g})}</td>`:""}${withOpenBtn?`<td><button type="button" class="btn btn-ghost btn-sm open-overdue-btn" data-number="${esc(inv.number)}">فتح</button></td>`:""}</tr>`;
       });
       html += `</tbody></table></div>`;
-      if(groups.length>15) html += `<p class="sub" style="margin-top:6px;">+${groups.length-15} فاتورة أكثر...</p>`;
+      if(groups.length>15) html += `<p class="sub" style="margin-top:6px;">${showAll ? '' : `+${groups.length-15} فاتورة أكثر — `}<button type="button" class="btn btn-ghost btn-sm" onclick="toggleOverdueAll('${title}')">${showAll ? 'عرض أقل' : 'عرض الكل'}</button></p>`;
     }
     return html+`</div>`;
   };

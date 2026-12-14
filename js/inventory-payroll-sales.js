@@ -2271,7 +2271,7 @@ function renderBalancesTab(){
   $("adminAllBoxesWrap").style.display = isAdmin ? "" : "none";
   if(isAdmin){
     $("allBoxesBody").innerHTML = state.cashBoxes.map(b=>
-      `<tr><td>${b.owner}</td><td>${b.name}${b.isMain?" (رئيسي)":""}</td><td>${typeLabel(b.type)}</td><td>${boxTotal(b).toFixed(0)} ﷼</td></tr>`
+      `<tr><td>${b.owner}</td><td>${b.name}${b.isMain?" (رئيسي)":""}</td><td>${typeLabel(b.type)}</td><td>${fmtSar(boxTotal(b))} ﷼</td></tr>`
     ).join("");
   }
 
@@ -2495,8 +2495,10 @@ function quarterLabelOf(label){ const {y,m}=monthParts(label); return y+"-Q"+Mat
 function prevQuarterLabel(qLabel){ let [y,q]=qLabel.split("-Q").map(Number); q--; if(q<1){q=4;y--;} return y+"-Q"+q; }
 function sameQuarterLastYear(qLabel){ let [y,q]=qLabel.split("-Q").map(Number); return (y-1)+"-Q"+q; }
 function quarterDisplay(qLabel){ const [y,q]=qLabel.split("-Q"); return `الربع ${q} — ${y}`; }
-function pctGrowth(cur,prev){ if(prev===undefined||prev===null) return null; if(prev===0) return cur===0?0:null; return ((cur-prev)/Math.abs(prev))*100; }
-function fmtGrowth(v){ if(v===null||v===undefined) return "لا توجد بيانات للمقارنة"; const sign=v>=0?"+":""; const cls=v>0?"var(--profit)":(v<0?"var(--loss)":"var(--muted)"); return `<span style="color:${cls};font-weight:700;">${sign}${v.toFixed(1)}%</span>`; }
+function pctGrowth(cur,prev){ if(prev===undefined||prev===null) return null; if(prev<=0) return null; return ((cur-prev)/prev)*100; } // no % from a zero or negative base
+// one line of comparisons; a comparison without data is left out entirely
+function growthLine(label, items){ const shown = items.filter(([,v])=>v!==null && v!==undefined); return shown.length ? `<br><span class="sub">${label} — ${shown.map(([k,v])=>`${k}: ${fmtGrowth(v)}`).join(" · ")}</span>` : ""; }
+function fmtGrowth(v){ if(v===null||v===undefined) return ""; const sign=v>=0?"+":""; const cls=v>0?"var(--profit)":(v<0?"var(--loss)":"var(--muted)"); return `<span style="color:${cls};font-weight:700;">${sign}${v.toFixed(1)}%</span>`; }
 // half-year and year totals built only from the frozen monthly closing reports — one closing
 // report per month, so a month can never be counted twice or left out; incomplete periods say so
 function periodRollups(reports){
@@ -2519,7 +2521,7 @@ function renderPeriodRollups(reports){
   if(!el) return;
   const rows = periodRollups(reports);
   if(!rows.length){ el.innerHTML = `<p class="sub">ما فيه أشهر مقفلة بعد.</p>`; return; }
-  el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>الفترة</th><th>الأشهر المقفلة</th><th>الإيرادات المحققة</th><th>التكاليف</th><th>صافي الربح</th><th>المقبوض فعلياً</th><th>فواتير / ثياب</th></tr></thead><tbody>${
+  el.innerHTML = `<div class="table-wrap"><table class="rollup-table"><thead><tr><th>الفترة</th><th>الأشهر المقفلة</th><th>الإيرادات المحققة</th><th>التكاليف</th><th>صافي الربح</th><th>المقبوض فعلياً</th><th>فواتير / ثياب</th></tr></thead><tbody>${
     rows.map(p=>`<tr><td><b>${p.label}</b></td><td>${p.months} من ${p.size}${p.months<p.size?` <span style="color:var(--gold-soft);">(ناقصة)</span>`:""}</td><td>${p.revenue.toFixed(0)} ﷼</td><td>${p.cost.toFixed(0)} ﷼</td><td style="color:${p.profit>=0?"var(--profit)":"var(--loss)"};font-weight:700;">${p.profit.toFixed(0)} ﷼</td><td>${p.collected.toFixed(0)} ﷼</td><td>${p.invoices} / ${p.garments}</td></tr>`).join("")
   }</tbody></table></div>`;
 }
@@ -2535,12 +2537,14 @@ function svgBarChart({labels, sub, series, above, fmt}){
   const k = series.length;
   const all = series.flatMap(x=>x.values).filter(v=>typeof v==="number");
   const max = Math.max(0, ...all), min = Math.min(0, ...all), span = (max-min) || 1;
-  const W = (window.innerWidth||800) < 600 ? 360 : 640, left = 6, right = 6, top = 34, plotH = 170, negPad = min<0 ? 14 : 0, bottom = (sub ? 44 : 30) + negPad;
+  const W = (window.innerWidth||800) < 600 ? 360 : 640, left = 56, right = 6, top = 34, plotH = 170, negPad = min<0 ? 14 : 0, bottom = (sub ? 44 : 30) + negPad;
   const H = top + plotH + bottom, slot = (W-left-right)/n;
   const barW = Math.min(k>1 ? 22 : 46, (slot-12)/k);
   const y = v=> top + (max - v)/span*plotH, zero = y(0);
   const cxOf = i=> W - right - slot*(i+0.5); // right to left, like the page
-  let svg = `<line x1="${left}" x2="${W-right}" y1="${zero}" y2="${zero}" stroke="var(--border)" stroke-width="1.5"/>`;
+  // value axis: five numbers from the lowest to the highest value, with light gridlines
+  let svg = [0,1,2,3,4].map(i=>{ const tv = min + span*i/4, yy = y(tv); return `<line x1="${left}" x2="${W-right}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="var(--border)" stroke-width="0.6" stroke-dasharray="2 3"/><text x="${left-6}" y="${(yy+3).toFixed(1)}" font-size="9.5" text-anchor="end" fill="var(--muted)">${esc(fmt(Math.round(tv)))}</text>`; }).join("");
+  svg += `<line x1="${left}" x2="${W-right}" y1="${zero}" y2="${zero}" stroke="var(--border)" stroke-width="1.5"/>`;
   labels.forEach((lab, i)=>{
     const cx = cxOf(i), x0 = cx - k*barW/2;
     series.forEach((s, j)=>{
@@ -2590,7 +2594,8 @@ function renderWeekdayGrowth(){
   // grid[weekday][week] = the date of that weekday falling in that week (or null)
   const grid = {}; WEEKDAY_ROWS.forEach(([wd])=> grid[wd] = Array(weeks).fill(null));
   for(let d=1; d<=daysInMonth; d++){ const wd = new Date(y, m-1, d).getDay(); grid[wd][Math.ceil(d/7)-1] = `${month}-${String(d).padStart(2,"0")}`; }
-  const val = date=> date && date<=today ? (data[date] || {amount:0, thobes:0}) : null;
+  const val = date=> date && date<today ? (data[date] || {amount:0, thobes:0}) : null; // today counts once it is over
+  const weekDone = w=>{ const last = Math.min(daysInMonth, (w+1)*7); return `${month}-${String(last).padStart(2,"0")}` < today; };
   const weekTotals = Array(weeks).fill(0);
   const rows = WEEKDAY_ROWS.map(([wd, name])=>{
     let prev = null, sum = 0, n = 0;
@@ -2606,10 +2611,11 @@ function renderWeekdayGrowth(){
     return `<tr><td><b>${name}</b></td>${cells}<td>${n?fmtSar(Math.round(sum/n*100)/100)+" ﷼":"—"}</td></tr>`;
   }).join("");
   const head = `<tr><th>اليوم</th>${Array.from({length:weeks},(_,i)=>`<th>الأسبوع ${["الأول","الثاني","الثالث","الرابع","الخامس"][i]}</th>`).join("")}<th>متوسط اليوم</th></tr>`;
-  const foot = `<tr style="font-weight:800;"><td>إجمالي الأسبوع</td>${weekTotals.map((t,i)=>`<td>${fmtSar(t)} ﷼${i?`<br><span style="font-size:11px;">${fmtGrowth(pctGrowth(t, weekTotals[i-1])).replace("لا توجد بيانات للمقارنة","—")}</span>`:""}</td>`).join("")}<td>الشهر: ${fmtSar(weekTotals.reduce((a,t)=>a+t,0))} ﷼</td></tr>`;
+  const foot = `<tr style="font-weight:800;"><td>إجمالي الأسبوع</td>${weekTotals.map((t,i)=>`<td>${fmtSar(t)} ﷼${i && weekDone(i) && weekDone(i-1) ? `<br><span style="font-size:11px;">${fmtGrowth(pctGrowth(t, weekTotals[i-1]))}</span>` : (i && !weekDone(i) ? `<br><span class="sub" style="font-size:11px;">لم يكتمل بعد</span>` : "")}</td>`).join("")}<td>الشهر: ${fmtSar(weekTotals.reduce((a,t)=>a+t,0))} ﷼</td></tr>`;
   view.innerHTML = `<div class="table-wrap"><table><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>`;
   const wkNames = ["الأسبوع الأول","الأسبوع الثاني","الأسبوع الثالث","الأسبوع الرابع","الأسبوع الخامس"];
-  if($("weekdayGrowthChart")) $("weekdayGrowthChart").innerHTML = svgBarChart({
+  const monthHasSales = Object.values(data).some(d=>d.amount>0);
+  if($("weekdayGrowthChart")) $("weekdayGrowthChart").innerHTML = !monthHasSales ? `<p class="sub">ما فيه بيانات لهذا الشهر</p>` : svgBarChart({
     labels: WEEKDAY_ROWS.map(([,name])=>name),
     series: Array.from({length:weeks}, (_,w)=>({name:wkNames[w], values: WEEKDAY_ROWS.map(([wd])=>{ const v = val(grid[wd][w]); return v ? Math.round(v.amount*100)/100 : null; })})),
   });
@@ -2639,9 +2645,7 @@ function renderGrowthReport(){
     const gSalesY = yoy?pctGrowth(r.invoicedTotal, yoy.invoicedTotal):null;
     const gGarY = yoy?pctGrowth(r.garmentCount, yoy.garmentCount):null;
     return `<div class="archive-item">
-      <b>${monthDisplay(r.monthLabel)}</b> — مبيعات: ${r.invoicedTotal.toFixed(0)} ﷼ · ثياب: ${r.garmentCount}<br>
-      <span class="sub">نمو عن الشهر السابق — مبيعات: ${fmtGrowth(gSalesM)} · ثياب: ${fmtGrowth(gGarM)}</span><br>
-      <span class="sub">نمو عن نفس الشهر بالسنة الماضية — مبيعات: ${fmtGrowth(gSalesY)} · ثياب: ${fmtGrowth(gGarY)}</span>
+      <b>${monthDisplay(r.monthLabel)}</b> — مبيعات: ${r.invoicedTotal.toFixed(0)} ﷼ · ثياب: ${r.garmentCount}${growthLine("نمو عن الشهر السابق", [["مبيعات", gSalesM], ["ثياب", gGarM]])}${growthLine("نمو عن نفس الشهر بالسنة الماضية", [["مبيعات", gSalesY], ["ثياب", gGarY]])}
     </div>`;
   }).join("");
 
@@ -2663,9 +2667,7 @@ function renderGrowthReport(){
     const gProfitM = prev?pctGrowth(r.profitInvoiced, prev.profitInvoiced):null;
     const gProfitY = yoy?pctGrowth(r.profitInvoiced, yoy.profitInvoiced):null;
     return `<div class="archive-item">
-      <b>${monthDisplay(r.monthLabel)}</b> — صافي المحل: ${r.profitInvoiced.toFixed(0)} ﷼<br>
-      <span class="sub">نمو عن الشهر السابق: ${fmtGrowth(gProfitM)}</span><br>
-      <span class="sub">نمو عن نفس الشهر بالسنة الماضية: ${fmtGrowth(gProfitY)}</span>
+      <b>${monthDisplay(r.monthLabel)}</b> — صافي المحل: ${r.profitInvoiced.toFixed(0)} ﷼${growthLine("نمو عن الشهر السابق", [["صافي", gProfitM]])}${growthLine("نمو عن نفس الشهر بالسنة الماضية", [["صافي", gProfitY]])}
     </div>`;
   }).join("");
 
@@ -2728,9 +2730,7 @@ function renderGrowthReport(){
     const gSalesY = (yoy&&yoy.monthsCount===3)?pctGrowth(q.invoicedTotal, yoy.invoicedTotal):null;
     const gGarY = (yoy&&yoy.monthsCount===3)?pctGrowth(q.garmentCount, yoy.garmentCount):null;
     return `<div class="archive-item">
-      <b>${quarterDisplay(q.quarter)}</b> — مبيعات: ${q.invoicedTotal.toFixed(0)} ﷼ · ثياب: ${q.garmentCount}<br>
-      <span class="sub">نمو عن الربع السابق — مبيعات: ${fmtGrowth(gSalesM)} · ثياب: ${fmtGrowth(gGarM)}</span><br>
-      <span class="sub">نمو عن نفس الربع بالسنة الماضية — مبيعات: ${fmtGrowth(gSalesY)} · ثياب: ${fmtGrowth(gGarY)}</span>
+      <b>${quarterDisplay(q.quarter)}</b> — مبيعات: ${q.invoicedTotal.toFixed(0)} ﷼ · ثياب: ${q.garmentCount}${growthLine("نمو عن الربع السابق", [["مبيعات", gSalesM], ["ثياب", gGarM]])}${growthLine("نمو عن نفس الربع بالسنة الماضية", [["مبيعات", gSalesY], ["ثياب", gGarY]])}
     </div>`;
   }).join("");
   profitQEl.innerHTML = completeQuarters.slice().reverse().map(q=>{
@@ -2739,9 +2739,7 @@ function renderGrowthReport(){
     const gProfitM = (prev&&prev.monthsCount===3)?pctGrowth(q.profitInvoiced, prev.profitInvoiced):null;
     const gProfitY = (yoy&&yoy.monthsCount===3)?pctGrowth(q.profitInvoiced, yoy.profitInvoiced):null;
     return `<div class="archive-item">
-      <b>${quarterDisplay(q.quarter)}</b> — صافي المحل: ${q.profitInvoiced.toFixed(0)} ﷼<br>
-      <span class="sub">نمو عن الربع السابق: ${fmtGrowth(gProfitM)}</span><br>
-      <span class="sub">نمو عن نفس الربع بالسنة الماضية: ${fmtGrowth(gProfitY)}</span>
+      <b>${quarterDisplay(q.quarter)}</b> — صافي المحل: ${q.profitInvoiced.toFixed(0)} ﷼${growthLine("نمو عن الربع السابق", [["صافي", gProfitM]])}${growthLine("نمو عن نفس الربع بالسنة الماضية", [["صافي", gProfitY]])}
     </div>`;
   }).join("");
 }
