@@ -303,6 +303,7 @@ function renderDailyPreview(){
       <div class="report-card"><div class="st">كاش / شبكة / خصم اليوم</div><div class="amt" style="font-size:13px;">${r.cash.toFixed(0)} / ${r.network.toFixed(0)} / ${r.discount.toFixed(0)} ﷼</div></div>
     </div>`;
   $("dailyReportView").innerHTML = buildDailyReportHtml(day, r);
+  linifyDailyTables($("dailyReportView"));
   if($("dailyWaTo")){ const cur=$("dailyWaTo").value; $("dailyWaTo").innerHTML = reportRecipientOptions(); $("dailyWaTo").value = cur; }
   const searchInp = $("dailyReceiptSearchInput");
   if(searchInp) searchInp.addEventListener("input", ()=>{
@@ -386,6 +387,67 @@ function dailySection(title, headers, rows, opts={}){
     <h3 class="dr-title">${title}<span class="dr-count">${rows.length}</span></h3>
     <table class="dr-table"${opts.id?` id="${opts.id}"`:""}><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody>${opts.foot?`<tfoot><tr>${opts.foot}</tr></tfoot>`:""}</table>
   </section>`;
+}
+// on the screen, each section's table shows its key columns and the rest opens under the line.
+// the key columns are the first, the second and the column that carries the section's total (so the total always shows
+// under its own column on the phone); a total that sits under a hidden column opens under the footer.
+// the printed report, the picture sent to WhatsApp and the text keep the full tables
+function linifyDailyTables(root){
+  if(!root) return;
+  const phone = window.matchMedia("(max-width:600px)").matches;
+  root.querySelectorAll("section.dr-section table.dr-table").forEach(table=>{
+    const head = table.querySelector("thead tr"); if(!head) return;
+    const heads = [...head.children].map(th=>th.textContent.trim());
+    const n = heads.length; if(n<=3 || table.dataset.linified) return;
+    const tf = table.querySelector("tfoot tr");
+    // footer cells mapped to their real columns (a cell with colspan covers several)
+    const foot = [];
+    if(tf){ let col=0; [...tf.children].forEach(td=>{ const span=parseInt(td.getAttribute("colspan")||"1",10); foot.push({col, html: td.innerHTML.trim(), cls: td.className}); col+=span; }); }
+    const footAt = i => { const f = foot.find(x=>x.col===i); return f && f.html && f.html.replace(/<[^>]*>/g,"").trim() ? f : null; };
+    const amtRe = /الإجمالي|المبلغ|الصافي|كاش|شبكة|خصم|المتبقي|المسترد|سعر الثوب|السعر/;
+    const withTotal = [...Array(n).keys()].filter(i=> i>1 && footAt(i));
+    let amt = withTotal.find(i=> amtRe.test(heads[i]));
+    if(amt===undefined) amt = withTotal[0];
+    if(amt===undefined) amt = [...Array(n).keys()].find(i=> i>1 && amtRe.test(heads[i]));
+    const visible = [0, 1, amt].filter((v,i,a)=> v!==undefined && v>=0 && v<n && a.indexOf(v)===i).slice(0,3);
+    const hiddenIdx = [...Array(n).keys()].filter(i=>!visible.includes(i));
+    [...head.children].forEach((th,i)=>{ if(!visible.includes(i)) th.classList.add("debt-desk"); });
+    head.insertAdjacentHTML("beforeend", "<th></th>");
+    const tb = table.querySelector("tbody");
+    const rows = [...tb.querySelectorAll(":scope > tr")].filter(tr=>tr.children.length===n);
+    rows.forEach(tr=>{
+      const cells = [...tr.children];
+      const detail = hiddenIdx.map(i=>`${heads[i]}: ${cells[i].innerHTML.trim()||"—"}`);
+      cells.forEach((td,i)=>{ if(!visible.includes(i)) td.classList.add("debt-desk"); });
+      tr.classList.add("debt-line", "line-desk-none");
+      tr.setAttribute("onclick","toggleDebtRow(this)");
+      tr.insertAdjacentHTML("beforeend", '<td class="debt-arrow">›</td>');
+      const d = document.createElement("tr");
+      d.className = "debt-detail line-desk-none"; d.style.display = "none";
+      d.innerHTML = `<td colspan="${n+1}"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack(detail)}</div></td>`;
+      tr.after(d);
+    });
+    if(tf){
+      const newCells = [...Array(n).keys()].map(i=>{ const f = foot.find(x=>x.col===i); return `<td class="${f&&f.cls?f.cls:""}${visible.includes(i)?"":" debt-desk"}">${f?f.html:""}</td>`; });
+      tf.innerHTML = newCells.join("") + '<td class="debt-arrow"></td>';
+      tf.classList.add("line-desk-none");
+      // a total under a hidden column shows under the footer on the phone
+      const hiddenTotals = hiddenIdx.map(i=>({i, f:footAt(i)})).filter(x=>x.f).map(x=>`${heads[x.i]}: ${x.f.html}`);
+      if(hiddenTotals.length){
+        const fd = document.createElement("tr");
+        fd.className = "debt-detail line-desk-none";
+        fd.innerHTML = `<td colspan="${n+1}"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack(hiddenTotals)}</div></td>`;
+        tf.after(fd);
+      }
+    }
+    table.dataset.linified = "1";
+    table.classList.add("lin-table");
+    if(phone){
+      const amtW = visible.length>2 ? 30 : 0, firstW = 40, midW = visible.length>2 ? 20 : 60;
+      [...head.children].forEach((th,i)=>{ if(i===n) th.style.width="10%"; else if(i===0) th.style.width=firstW+"%"; else if(i===amt) th.style.width=amtW+"%"; else if(visible.includes(i)) th.style.width=midW+"%"; });
+      table.style.tableLayout = "fixed"; table.style.width = "100%";
+    }
+  });
 }
 function buildDailyReportHtml(day, r, username){
   const sar = n=> `${fmtSar(n||0)} ﷼`;
@@ -593,6 +655,7 @@ function renderMyDaily(){
       <div class="report-card"><div class="st">استلم كاش / شبكة</div><div class="amt" style="font-size:13px;">${r.cash.toFixed(0)} / ${r.network.toFixed(0)} ﷼</div></div>
     </div>`;
   $("myDailyView").innerHTML = buildDailyReportHtml(day, r, who);
+  linifyDailyTables($("myDailyView"));
   if($("myDailyWaTo")){ const cur=$("myDailyWaTo").value; $("myDailyWaTo").innerHTML = reportRecipientOptions(); $("myDailyWaTo").value = cur; }
 }
 function printMyDaily(){
@@ -605,6 +668,7 @@ function printDaily(){
   const html = buildDailyReportHtml(day, r);
   $("dailyReportView").innerHTML = html;
   printHtml(html, {noBrowserHeaders:true});
+  linifyDailyTables($("dailyReportView"));
 }
 function findMissingReceiptInvoices(){
   const rows=[];
