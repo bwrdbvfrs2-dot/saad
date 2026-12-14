@@ -746,3 +746,14 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
   .inv-table th:nth-child(6),.inv-table td:nth-child(6){width:22%;text-align:end;}
   .inv-table th:last-child,.inv-table td:last-child{width:12%;}
 }
+
+/* distribution lists: the same line-and-details pattern as the debts page */
+@media (max-width:600px){
+  .dist-table{table-layout:fixed;width:100%;min-width:0;}
+  .dist-table th,.dist-table td{white-space:normal;}
+  .dist-table th:nth-child(1),.dist-table td:nth-child(1){width:24%;}
+  .dist-table th:nth-child(2),.dist-table td:nth-child(2){width:30%;}
+  .dist-table th:nth-child(4),.dist-table td:nth-child(4){width:32%;}
+  .dist-table th:last-child,.dist-table td:last-child{width:14%;text-align:end;}
+  .dist-table .badge{white-space:normal;}
+}
