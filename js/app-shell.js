@@ -1798,7 +1798,7 @@ function applyDebtSearch(input){
   const list = document.getElementById(input.dataset.target); if(!list) return;
   const q = normArabic(input.value);
   const digits = input.value.replace(/\s+/g,"");
-  list.querySelectorAll(":scope > .garment-card").forEach(card=>{
+  list.querySelectorAll(":scope > .garment-card, .debt-group").forEach(card=>{
     const text = normArabic(card.innerText);
     const hit = !q || text.includes(q) || (digits && /^\d+$/.test(digits) && card.innerText.replace(/\s+/g,"").includes(digits));
     card.style.display = hit ? "" : "none";

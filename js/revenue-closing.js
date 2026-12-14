@@ -1075,6 +1075,8 @@ function buildDebtReminderMessage(inv){
 function openingDebtCustomers(){
   return state.customers.filter(c=>openingDebtRemaining(c)>0.01).sort((a,b)=>openingDebtRemaining(b)-openingDebtRemaining(a));
 }
+// one line per debt; its details (payments, the settle form, actions) open under the line and close again
+window.toggleDebtRow = row=>{ const detail = row.nextElementSibling; if(!detail) return; const open = detail.style.display==='none'; detail.style.display = open ? '' : 'none'; row.classList.toggle('open', open); const a = row.querySelector('.debt-arrow'); if(a) a.textContent = open ? '⌄' : '›'; };
 function renderCustomerDebts(){
   const el = $("customerDebtsList");
   const debts = customerDebtInvoices();
@@ -1082,12 +1084,15 @@ function renderCustomerDebts(){
   const isAdmin = currentUser && currentUser.role==="مدير";
   if(!debts.length && !openings.length){ el.innerHTML = emptyStateHtml("wallet","ما فيه مديونيات حالياً."); return; }
   const totalOwed = debts.reduce((a,inv)=>a+invoiceRemaining(inv),0) + openings.reduce((a,c)=>a+openingDebtRemaining(c),0);
-  el.innerHTML = `<p class="sub" style="margin-bottom:10px;">عدد المديونيات: <b>${debts.length+openings.length}</b> — إجمالي المتبقي: <b style="color:var(--loss);">${totalOwed.toFixed(0)} ﷼</b></p>` +
-    openings.map(c=>{
+  const money = n=> n.toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2});
+  el.innerHTML = `<div class="debt-summary"><div class="stat-card"><div class="lbl">إجمالي المتبقي</div><div class="val" style="color:var(--loss);">${money(totalOwed)} ﷼</div></div><div class="stat-card"><div class="lbl">عدد المديونيات</div><div class="val">${debts.length+openings.length}</div></div></div>` +
+    `<div class="table-wrap"><table class="debt-table"><thead><tr><th>المستفيد</th><th>الفاتورة / نوع الدين</th><th class="debt-desk">الجوال</th><th class="debt-desk">التاريخ</th><th>المتبقي</th><th></th></tr></thead>` + openings.map(c=>{
       const remaining = openingDebtRemaining(c);
-      return `<div class="garment-card">
-        <span class="tag">دين سابق — مستفيد ${c.code} — ${esc(customerDisplayName(c))}</span>
-        <p class="sub" style="margin:6px 0;">الجوال: ${esc(c.mobile)} — سُجّل بتاريخ ${c.openingDebtDate||"—"} بمبلغ ${(c.openingDebt||0).toFixed(0)} ﷼${c.openingDebtNote?` — ${esc(c.openingDebtNote)}`:""}</p>
+      return `<tbody class="debt-group">
+        <tr class="debt-line" onclick="toggleDebtRow(this)"><td>${esc(customerDisplayName(c))} <span class="sub">${esc(c.code)}</span></td><td>دين سابق</td><td class="debt-desk">${esc(c.mobile||"—")}</td><td class="debt-desk">${c.openingDebtDate||"—"}</td><td style="color:var(--loss);font-weight:700;">${fmtSar(remaining)} ﷼</td><td class="debt-arrow">›</td></tr>
+        <tr class="debt-detail" style="display:none;"><td colspan="6"><div class="debt-body">
+        <p class="sub" style="margin:6px 0;">الجوال: ${esc(c.mobile)}</p>
+        <p class="sub" style="margin:6px 0;">سُجّل بتاريخ ${c.openingDebtDate||"—"} بمبلغ ${(c.openingDebt||0).toFixed(0)} ﷼${c.openingDebtNote?` — ${esc(c.openingDebtNote)}`:""}</p>
         <p style="font-weight:700;color:var(--loss);margin:6px 0;">المبلغ المتبقي: ${fmtSar(remaining)} ﷼</p>
         ${openingDebtPaymentsOf(c).length ? `<details style="margin:6px 0;"><summary class="sub" style="cursor:pointer;">سدادات سابقة (${openingDebtPaymentsOf(c).length}) — اضغط للطباعة</summary>
           <div style="margin-top:6px;">${openingDebtPaymentsOf(c).map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--row-line);">
@@ -1114,12 +1119,14 @@ function renderCustomerDebts(){
           <button class="btn btn-ghost btn-sm" onclick="writeOffOpeningDebt('${c.id}')">إتلاف الدين</button>
           <button class="btn btn-danger btn-sm" onclick="deleteOpeningDebt('${c.id}')">حذف الدين</button>
         </div>` : ""}
-      </div>`;
+        </div></td></tr>
+      </tbody>`;
     }).join("") +
     debts.map(inv=>{
       const remaining = invoiceRemaining(inv);
-      return `<div class="garment-card">
-        <span class="tag">فاتورة ${esc(inv.number)} — ${esc(inv.customerName||"—")}</span>
+      return `<tbody class="debt-group">
+        <tr class="debt-line" onclick="toggleDebtRow(this)"><td>${esc(inv.customerName||"—")}</td><td>فاتورة ${esc(inv.number)}</td><td class="debt-desk">${esc(inv.customerMobile||"—")}</td><td class="debt-desk">${inv.date}</td><td style="color:var(--loss);font-weight:700;">${fmtSar(remaining)} ﷼</td><td class="debt-arrow">›</td></tr>
+        <tr class="debt-detail" style="display:none;"><td colspan="6"><div class="debt-body">
         <p class="sub" style="margin:6px 0;">الجوال: ${esc(inv.customerMobile||"—")} — التاريخ: ${inv.date}</p>
         <p style="font-weight:700;color:var(--loss);margin:6px 0;">المبلغ المتبقي: ${fmtSar(remaining)} ﷼</p>
         <div class="row-2">
@@ -1134,18 +1141,18 @@ function renderCustomerDebts(){
         <p class="sub" style="margin:0 0 6px;font-weight:700;">إجراءات المدير</p>
         <div class="field" style="margin-bottom:0;"><label>سبب الإتلاف</label><input type="text" class="debt-inv-writeoff-reason" data-inv="${inv.id}" placeholder="مثلاً: المستفيد ما رجع / دين ميؤوس منه"></div>
         <div class="actions-row" style="margin-top:8px;"><button class="btn btn-danger btn-sm" onclick="writeOffInvoiceDebt('${inv.id}')">إتلاف الدين</button></div>` : ""}
-      </div>`;
+        </div></td></tr>
+      </tbody>`;
     }).join("") +
-    `<div class="actions-row" style="margin-top:10px;"><button class="btn btn-ghost btn-sm" id="printCustomerDebtsBtn">طباعة / حفظ PDF</button></div>`;
-  const printBtn = $("printCustomerDebtsBtn");
-  if(printBtn) printBtn.addEventListener("click", ()=>{
+    `</table></div>`;
+  window.printCustomerDebts = ()=>{
     const html = `<h2>مديونيات المستفيدين — ${todayStr()}</h2><p>عدد المديونيات: ${debts.length+openings.length} — إجمالي المتبقي: ${totalOwed.toFixed(0)} ريال</p>
       <table style="width:100%;border-collapse:collapse;"><thead><tr><th>رقم الفاتورة</th><th>المستفيد</th><th>الجوال</th><th>التاريخ</th><th>المبلغ المتبقي</th></tr></thead><tbody>` +
       openings.map(c=>`<tr><td>دين سابق (مستفيد ${c.code})</td><td>${esc(customerDisplayName(c))}</td><td>${esc(c.mobile)}</td><td>${c.openingDebtDate||"—"}</td><td>${openingDebtRemaining(c).toFixed(0)} ريال</td></tr>`).join("") +
       debts.map(inv=>`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${esc(inv.customerMobile||"—")}</td><td>${inv.date}</td><td>${invoiceRemaining(inv).toFixed(0)} ريال</td></tr>`).join("") +
       `</tbody></table>`;
     printHtml(html);
-  });
+  };
 }
 // a printed receipt (سند قبض) for a debt payment: who paid, for what, the debt before, this amount and
 // what's left — handed to the customer, with room for both signatures

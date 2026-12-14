@@ -881,7 +881,8 @@
     </div>
     <button class="btn btn-gold btn-sm" id="odSaveBtn">حفظ المستفيد والدين</button>
   </details>
-  <div class="debt-search-wrap"><input type="search" class="debt-search" data-target="customerDebtsList" placeholder="ابحث باسم المستفيد أو رقم الجوال أو رقم الفاتورة" autocomplete="off"></div>
+  <div class="debt-search-wrap" style="display:flex;gap:8px;align-items:center;"><input type="search" class="debt-search" style="flex:1;" data-target="customerDebtsList" placeholder="ابحث باسم المستفيد أو رقم الجوال أو رقم الفاتورة" autocomplete="off"></div>
+  <div class="actions-row" style="margin:6px 0 10px;"><button type="button" class="btn btn-ghost btn-sm" onclick="printCustomerDebts()">طباعة / حفظ PDF</button></div>
   <div id="customerDebtsList"><p class="sub">ما فيه مديونيات حالياً.</p></div>
 </div>
 </div>

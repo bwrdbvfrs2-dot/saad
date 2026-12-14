@@ -695,3 +695,35 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 
 /* half-year and year table: fits the phone width (the numbers wrap, the text is smaller) */
 .rollup-table th,.rollup-table td{padding:6px 7px;font-size:12px;white-space:normal;}
+
+/* debts page: one line per debt; the details open under it */
+.debt-head{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;background:none;border:none;color:inherit;font:inherit;cursor:pointer;padding:6px 0;text-align:start;}
+.debt-head .tag{margin:0;}
+.debt-row.open .debt-head{border-bottom:1px solid var(--row-line);margin-bottom:6px;}
+
+/* debts as a table: one line per debt, the arrow shows it opens */
+.debt-table th,.debt-table td{padding:6px 7px;font-size:12.5px;}
+.debt-line{cursor:pointer;}
+.debt-line:hover td{background:var(--surface2);}
+.debt-arrow{width:24px;text-align:center;font-size:16px;color:var(--muted);}
+.debt-detail > td{padding:8px 10px;}
+
+/* debts summary: two cards on top */
+.debt-summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+
+/* debts: phone shows name, invoice and remaining; mobile and date sit in the open line */
+@media (max-width:600px){ .debt-desk{display:none;} }
+.debt-summary .stat-card{padding:8px 12px;min-height:0;}
+.debt-summary .lbl{font-size:12px;}
+.debt-summary .val{display:inline;font-size:17px;white-space:nowrap;margin-inline-start:6px;}
+
+/* debts on the phone: fixed widths so the remaining amount and the arrow stay on screen */
+@media (max-width:600px){
+  .debt-table{table-layout:fixed;width:100%;min-width:0;}
+  .debt-table th{white-space:normal;}
+  .debt-table th:nth-child(1),.debt-table td:nth-child(1){width:36%;}
+  .debt-table th:nth-child(2),.debt-table td:nth-child(2){width:28%;}
+  .debt-table th:nth-child(5),.debt-table td:nth-child(5){width:26%;text-align:end;}
+  .debt-table th:nth-child(6),.debt-table td:nth-child(6){width:10%;}
+  .debt-summary .val{font-size:15px;}
+}
