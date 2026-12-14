@@ -943,6 +943,15 @@ async function qcReject(invId, idx){
   showToast(`تم رفض ثوب ${idx+1} وإرجاعه للخياط ${g.tailor}`);
   loadQcInvoice(inv.number);
 }
+// one line per row: the visible columns stay on the line, the rest (and the actions) open under it on the phone
+function qcLineTable(cols, rows, cls){
+  const head = cols.map(c=>`<th class="${c.vis?"":"debt-desk"}">${c.h}</th>`).join("");
+  const body = rows.map(r=>`<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)">${
+      cols.map((c,i)=>`<td class="${c.vis?"":"debt-desk"}">${r.cells[i]}</td>`).join("")
+    }<td class="debt-arrow">›</td></tr>
+    <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="${cols.length+1}"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack(r.detail)}</div></td></tr>`).join("");
+  return `<div class="table-wrap"><table class="${cls} lin-table"><thead><tr>${head}<th></th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
 function renderQcTab(){
   if(!$("qcQueue") || !currentUser) return;
   const on = !!state.settings.qcEnabled;
@@ -950,9 +959,12 @@ function renderQcTab(){
   $("qcWorkArea").style.display = on ? "" : "none";
   if(!on) return;
   const waiting = qcAwaitingGarments();
-  $("qcQueue").innerHTML = waiting.length ? `<div class="table-wrap"><table><thead><tr><th>الفاتورة</th><th>الثوب</th><th>الخياط</th><th>تم التفصيل</th><th></th></tr></thead><tbody>${
-    waiting.map(({inv,g,idx})=>`<tr><td>${esc(inv.number)}</td><td>${idx+1} — ${esc(g.fabricType||"")}${g.qcRejections?` <span style="color:var(--gold-soft);">(بعد إصلاح)</span>`:""}</td><td>${esc(g.tailor||"—")}</td><td>${g.tailorCompletedDate||"—"}</td><td><button class="btn btn-ghost btn-sm" onclick="document.getElementById('qcInvNumber').value='${esc(inv.number)}'; loadQcInvoice('${esc(inv.number)}');">فحص</button></td></tr>`).join("")
-  }</tbody></table></div>` : `<p class="sub">ما فيه ثياب تنتظر الفحص.</p>`;
+  $("qcQueue").innerHTML = waiting.length ? qcLineTable([
+      {h:"الفاتورة", vis:true}, {h:"الثوب", vis:true}, {h:"الخياط", vis:false}, {h:"تم التفصيل", vis:false}, {h:"", vis:true}
+    ], waiting.map(({inv,g,idx})=>({
+      cells:[`<span style="white-space:nowrap;">${esc(inv.number)}</span>`, `${idx+1} — ${esc(g.fabricType||"")}${g.qcRejections?` <span style="color:var(--gold-soft);">(بعد إصلاح)</span>`:""}`, esc(g.tailor||"—"), esc(g.tailorCompletedDate||"—"), `<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); document.getElementById('qcInvNumber').value='${esc(inv.number)}'; loadQcInvoice('${esc(inv.number)}');">فحص</button>`],
+      detail:[`الخياط: ${esc(g.tailor||"—")}`, `تم التفصيل: ${g.tailorCompletedDate||"—"}`]
+    })), "qc-queue-table") : `<p class="sub">ما فيه ثياب تنتظر الفحص.</p>`;
   // per-tailor quality for the current month: garments checked, passed first time, rejections and top reason
   const month = todayStr().slice(0,7);
   const monthLog = state.qcLog.filter(l=>(l.date||"").slice(0,7)===month);
@@ -963,18 +975,28 @@ function renderQcTab(){
     else { t.rejects++; t.reasons[l.reason] = (t.reasons[l.reason]||0)+1; }
   });
   const tailors = Object.entries(byTailor);
-  $("qcTailorStats").innerHTML = tailors.length ? `<div class="table-wrap"><table><thead><tr><th>الخياط</th><th>اجتاز من أول مرة</th><th>اجتاز بعد إصلاح</th><th>مرات الرفض</th><th>نسبة الجودة</th><th>أكثر سبب رفض</th></tr></thead><tbody>${
-    tailors.map(([name,t])=>{
+  $("qcTailorStats").innerHTML = tailors.length ? qcLineTable([
+      {h:"الخياط", vis:true}, {h:"نسبة الجودة", vis:true}, {h:"اجتاز من أول مرة", vis:false}, {h:"اجتاز بعد إصلاح", vis:false}, {h:"مرات الرفض", vis:false}, {h:"أكثر سبب رفض", vis:false}
+    ], tailors.map(([name,t])=>{
       const passed = t.passFirst + t.passAfterRepair;
       const rate = passed ? Math.round(t.passFirst/passed*100) : 0;
       const top = Object.entries(t.reasons).sort((a,b)=>b[1]-a[1])[0];
-      return `<tr><td>${esc(name)}</td><td>${t.passFirst}</td><td>${t.passAfterRepair}</td><td>${t.rejects}</td><td>${passed?rate+"%":"—"}</td><td>${top?`${esc(top[0])} (${top[1]})`:"—"}</td></tr>`;
-    }).join("")
-  }</tbody></table></div><p class="sub" style="margin:6px 0 0;">نسبة الجودة = الثياب اللي اجتازت من أول مرة ÷ كل الثياب اللي اجتازت هذا الشهر.</p>` : `<p class="sub">ما فيه عمليات فحص هذا الشهر بعد.</p>`;
+      return {
+        cells:[esc(name), passed?rate+"%":"—", t.passFirst, t.passAfterRepair, t.rejects, top?`${esc(top[0])} (${top[1]})`:"—"],
+        detail:[`اجتاز من أول مرة: ${t.passFirst}`, `اجتاز بعد إصلاح: ${t.passAfterRepair}`, `مرات الرفض: ${t.rejects}`, `أكثر سبب رفض: ${top?`${esc(top[0])} (${top[1]})`:"—"}`]
+      };
+    }), "qc-tailor-table") + `<p class="sub" style="margin:6px 0 0;">نسبة الجودة = الثياب اللي اجتازت من أول مرة ÷ كل الثياب اللي اجتازت هذا الشهر.</p>` : `<p class="sub">ما فيه عمليات فحص هذا الشهر بعد.</p>`;
   const recent = state.qcLog.slice().reverse().slice(0,20);
-  $("qcLogView").innerHTML = recent.length ? `<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الفاتورة</th><th>الخياط</th><th>النتيجة</th><th>السبب / المتسبّب</th><th>الفاحص</th></tr></thead><tbody>${
-    recent.map(l=>`<tr><td>${l.date}</td><td>${esc(l.invoiceNumber)} (ثوب ${l.garmentIndex+1})</td><td>${esc(l.tailor||"—")}</td><td>${l.result==="pass"?`<span style="color:var(--profit);font-weight:700;">اجتاز</span>`:`<span style="color:var(--loss);font-weight:700;">مرفوض</span>`}</td><td>${l.result==="reject"?`${esc(l.reason)} — ${esc(l.responsible||"")}${l.notes?` (${esc(l.notes)})`:""}`:"—"}</td><td>${esc(l.by)}</td></tr>`).join("")
-  }</tbody></table></div>` : `<p class="sub">ما فيه عمليات فحص بعد.</p>`;
+  $("qcLogView").innerHTML = recent.length ? qcLineTable([
+      {h:"التاريخ", vis:true}, {h:"الفاتورة", vis:true}, {h:"النتيجة", vis:true}, {h:"الخياط", vis:false}, {h:"السبب / المتسبّب", vis:false}, {h:"الفاحص", vis:false}
+    ], recent.map(l=>{
+      const res = l.result==="pass" ? `<span style="color:var(--profit);font-weight:700;">اجتاز</span>` : `<span style="color:var(--loss);font-weight:700;">مرفوض</span>`;
+      const why = l.result==="reject" ? `${esc(l.reason)} — ${esc(l.responsible||"")}${l.notes?` (${esc(l.notes)})`:""}` : "—";
+      return {
+        cells:[l.date, `<span style="white-space:nowrap;">${esc(l.invoiceNumber)} (ثوب ${l.garmentIndex+1})</span>`, res, esc(l.tailor||"—"), why, esc(l.by)],
+        detail:[`الخياط: ${esc(l.tailor||"—")}`, `السبب / المتسبّب: ${why}`, `الفاحص: ${esc(l.by)}`]
+      };
+    }), "qc-log-table") : `<p class="sub">ما فيه عمليات فحص بعد.</p>`;
 }
 // the tailor's own list of garments sent back to them for repair
 function renderTailorQcReturns(){
