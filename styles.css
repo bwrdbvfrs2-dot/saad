@@ -779,3 +779,17 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 
 /* amounts never break onto two lines */
 .amt-cell{white-space:nowrap;}
+
+/* items list: one line per item (code, name, available, arrow) on the phone; the card's fields open under it */
+.ic-detail{min-width:0;}
+@media (max-width:600px){
+  .ic-table{table-layout:fixed;width:100%;min-width:0;}
+  .ic-table th,.ic-table td{white-space:normal;}
+  .ic-table th:nth-child(1),.ic-table td:nth-child(1){width:14%;}
+  .ic-table th:nth-child(2),.ic-table td:nth-child(2){width:52%;}
+  .ic-table th:nth-child(4),.ic-table td:nth-child(4){width:24%;}
+  .ic-table th:last-child,.ic-table td:last-child{width:10%;text-align:end;}
+}
+/* items list: the column headers are bold like the header of the other lists; the available quantity stays on one line */
+.ic-table thead th{font-weight:700;font-size:13px;}
+.ic-table td.ic-avail{white-space:nowrap;}

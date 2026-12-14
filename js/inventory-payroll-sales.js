@@ -119,7 +119,8 @@ function renderItemCards(){
   const hiddenStopped = query ? 0 : state.itemCards.length - filtered.length;
   const stoppedNote = hiddenStopped ? `<p class="sub" style="margin-top:8px;">فيه ${hiddenStopped} ${hiddenStopped===1?"صنف متوقف":"أصناف متوقفة"} (موقوفة أو متلفة) — ابحث باسمها لعرضها.</p>` : "";
   if(!filtered.length){ el.innerHTML = (query ? `<p class="sub">ما فيه أصناف مطابقة لبحثك.</p>` : `<p class="sub">كل الأصناف متوقفة.</p>`) + stoppedNote; return; }
-  el.innerHTML = filtered.map(c=>{
+  // one line per item (code, name, available, arrow); the card's fields and buttons open under the line
+  const rowsHtml = filtered.map(c=>{
     const avail = cardAvailableQty(c);
     const incomplete = isItemCardIncomplete(c);
     const expanded = isItemCardExpanded(c);
@@ -173,16 +174,22 @@ function renderItemCards(){
         <button class="btn btn-danger btn-sm" onclick="writeOffItemCard('${c.id}')">إتلاف الصنف</button>
         ${isAdmin ? `<button class="btn btn-danger btn-sm" onclick="deleteItemCard('${c.id}')">حذف الصنف</button>` : ""}
       </div>` : "";
-    return `<div class="garment-card">
-      <div class="ic-header" data-card="${c.id}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">
-        <span class="tag">#${c.code!==undefined?c.code:"—"} — ${esc(c.name)} — ${typeLabelAr}${originSeasonBadge}${c.active?"":" (متوقف)"}${incomplete?` — <b style="color:var(--loss);">بيانات ناقصة</b>`:""}</span>
-        <i data-lucide="${expanded?"chevron-up":"chevron-down"}" style="flex-shrink:0;"></i>
-      </div>
-      <p class="sub" style="margin:6px 0;">التكلفة الحالية: ${c.currentCost.toFixed(2)} ريال / ${c.type==="fabric"?unitLabel():"قطعة"} — المتاح: ${avail.toFixed(1)} ${c.type==="fabric"?unitLabel():"قطعة"}${c.reservedQty?` (محجوز: ${c.reservedQty.toFixed(1)})`:""} — إجمالي القيمة: <b>${(avail*(c.currentCost||0)).toFixed(2)} ريال</b></p>
-      ${avail<=0 ? `<p style="color:var(--loss);font-weight:700;margin:4px 0;">المخزون منتهٍ أو سالب</p>` : (c.minStock>0 && avail<c.minStock) ? `<p style="color:var(--loss);font-weight:700;margin:4px 0;">تحت الحد الأدنى (${c.minStock} ${c.type==="fabric"?unitLabel():"قطعة"})</p>` : ""}
-      ${bodyHtml}
-    </div>`;
-  }).join("") + stoppedNote + `<div id="itemStatementView" style="margin-top:14px;"></div>`;
+    const unitTxt = c.type==="fabric"?unitLabel():"قطعة";
+    const stockWarn = avail<=0 ? `المخزون منتهٍ أو سالب` : (c.minStock>0 && avail<c.minStock) ? `تحت الحد الأدنى (${c.minStock} ${unitTxt})` : "";
+    const statusTxt = [typeLabelAr+originSeasonBadge+(c.active?"":" (متوقف)"), incomplete?`<b style="color:var(--loss);">بيانات ناقصة</b>`:"", stockWarn?`<b style="color:var(--loss);">${stockWarn}</b>`:""].filter(Boolean).join(" — ");
+    return `<tbody class="debt-group">
+      <tr class="debt-line ic-header" data-card="${c.id}">
+        <td>#${c.code!==undefined?c.code:"—"}</td>
+        <td><b>${esc(c.name)}</b></td>
+        <td class="debt-desk amt-cell">${c.currentCost.toFixed(2)} ريال / ${unitTxt}</td>
+        <td class="ic-avail">${avail.toFixed(1)} ${unitTxt}</td>
+        <td class="debt-desk amt-cell"><b>${(avail*(c.currentCost||0)).toFixed(2)} ريال</b></td>
+        <td class="debt-arrow">${expanded?"⌄":"›"}</td>
+      </tr>
+      ${expanded ? `<tr class="debt-detail"><td colspan="6"><p class="debt-phone-only sub" style="margin:0 0 8px;">التكلفة الحالية: ${c.currentCost.toFixed(2)} ريال / ${unitTxt} — إجمالي القيمة: <b>${(avail*(c.currentCost||0)).toFixed(2)} ريال</b></p><p class="sub" style="margin:0 0 8px;">${statusTxt}</p>${c.reservedQty?`<p class="sub" style="margin:0 0 8px;">المحجوز: ${c.reservedQty.toFixed(1)} ${unitTxt}</p>`:""}<div class="ic-detail">${bodyHtml}</div></td></tr>` : ""}
+    </tbody>`;
+  }).join("");
+  el.innerHTML = `<div class="table-wrap"><table class="ic-table"><thead><tr><th>#</th><th>الصنف</th><th class="debt-desk">التكلفة</th><th>المتاح</th><th class="debt-desk">إجمالي القيمة</th><th></th></tr></thead>${rowsHtml}</table></div>` + stoppedNote + `<div id="itemStatementView" style="margin-top:14px;"></div>`;
   document.querySelectorAll(".card-opening").forEach(inp=> inp.addEventListener("change", async ()=>{
     const card = findItemCard(inp.dataset.card);
     const oldVal = card.openingBalance||0;
