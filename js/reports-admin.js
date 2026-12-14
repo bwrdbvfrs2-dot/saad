@@ -690,8 +690,10 @@ function findMissingReceiptInvoices(){
   if(!rows.length){
     html = `<p class="sub" style="margin-top:10px;">ما فيه دفعات ناقصة رقم سند.</p>`;
   } else {
-    html = `<div class="table-wrap" style="margin-top:10px;"><table><thead><tr><th>رقم الفاتورة</th><th>المستفيد</th><th>تاريخ الدفعة</th><th>كاش</th><th>شبكة</th></tr></thead><tbody>`;
-    rows.forEach(({inv,p})=> html+=`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${p.date||"—"}</td><td>${(p.cash||0).toFixed(0)} ﷼</td><td>${(p.network||0).toFixed(0)} ﷼</td></tr>`);
+    // one line per payment: invoice and customer on the line; date and amounts in the details on the phone
+    html = `<div class="table-wrap" style="margin-top:10px;"><table class="msr-table lin-table"><thead><tr><th>رقم الفاتورة</th><th>المستفيد</th><th class="debt-desk">تاريخ الدفعة</th><th class="debt-desk">كاش</th><th class="debt-desk">شبكة</th><th></th></tr></thead><tbody>`;
+    rows.forEach(({inv,p})=> html+=`<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td class="debt-desk">${ltrDates(p.date||"—")}</td><td class="debt-desk amt-cell">${(p.cash||0).toFixed(0)} ﷼</td><td class="debt-desk amt-cell">${(p.network||0).toFixed(0)} ﷼</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="6"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`تاريخ الدفعة: ${p.date||"—"}`, `كاش: ${(p.cash||0).toFixed(0)} ﷼`, `شبكة: ${(p.network||0).toFixed(0)} ﷼`])}</div></td></tr>`);
     html += `</tbody></table></div>`;
   }
   $("missingReceiptView").innerHTML = html;
