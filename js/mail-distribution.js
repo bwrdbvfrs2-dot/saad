@@ -835,21 +835,32 @@ function computeOverdueLists(){
   const dueTomorrow = pending.filter(({inv})=> inv.expectedDeliveryDate===tomorrow);
   return {pending, cuttingOverdue, deliveryOverdue, dueToday, dueTomorrow};
 }
+// one entry per invoice, with its garments (the list is per garment, the table is per invoice)
+function groupRowsByInvoice(rows){
+  const map = new Map();
+  rows.forEach(r=>{ const k = r.inv.id; if(!map.has(k)) map.set(k, {inv:r.inv, items:[]}); map.get(k).items.push(r); });
+  return [...map.values()];
+}
 function renderOverdueDashboard(targetId, withOpenBtn){
   const el = $(targetId||"overdueDashboard");
   if(!el) return;
   const {cuttingOverdue, deliveryOverdue, dueToday, dueTomorrow} = computeOverdueLists();
   const panel = (title, rows, emptyMsg, reasonFn)=>{
-    let html = `<div class="garment-card"><span class="tag">${title} (${rows.length})</span>`;
-    if(!rows.length){ html += `<p class="sub" style="margin-top:8px;">${emptyMsg}</p>`; }
+    // one row per invoice, with how many of its thobes are in the list
+    const groups = groupRowsByInvoice(rows);
+    let html = `<div class="garment-card"><span class="tag">${title} (${groups.length} فاتورة)</span>`;
+    if(!groups.length){ html += `<p class="sub" style="margin-top:8px;">${emptyMsg}</p>`; }
     else {
       html += `<div class="table-wrap" style="margin-top:8px;"><table><thead><tr><th>فاتورة</th><th>المستفيد</th><th>التاريخ</th><th>الحالة</th>${reasonFn?"<th>سبب التأخير</th>":""}${withOpenBtn?"<th></th>":""}</tr></thead><tbody>`;
-      rows.slice(0,15).forEach(({inv,g})=>{
+      groups.slice(0,15).forEach(({inv,items})=>{
+        const g = items[0].g;
+        const sameStatus = items.every(x=>x.g.status===g.status);
         const st = STATUSES.find(s=>s.v===g.status);
-        html += `<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${inv.expectedDeliveryDate||inv.date}</td><td><span class="badge ${st?st.cls:""}">${st?st.label:g.status}</span></td>${reasonFn?`<td class="sub">${reasonFn({inv,g})}</td>`:""}${withOpenBtn?`<td><button type="button" class="btn btn-ghost btn-sm open-overdue-btn" data-number="${esc(inv.number)}">فتح</button></td>`:""}</tr>`;
+        const statusCell = sameStatus ? `<span class="badge ${st?st.cls:""}">${st?st.label:g.status}</span>${items.length>1?` <span class="sub">(${items.length} ثياب)</span>`:""}` : `<span class="sub">${items.length} ثياب بحالات مختلفة</span>`;
+        html += `<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${inv.expectedDeliveryDate||inv.date}</td><td>${statusCell}</td>${reasonFn?`<td class="sub">${reasonFn({inv,g})}</td>`:""}${withOpenBtn?`<td><button type="button" class="btn btn-ghost btn-sm open-overdue-btn" data-number="${esc(inv.number)}">فتح</button></td>`:""}</tr>`;
       });
       html += `</tbody></table></div>`;
-      if(rows.length>15) html += `<p class="sub" style="margin-top:6px;">+${rows.length-15} أكثر...</p>`;
+      if(groups.length>15) html += `<p class="sub" style="margin-top:6px;">+${groups.length-15} فاتورة أكثر...</p>`;
     }
     return html+`</div>`;
   };
@@ -943,13 +954,15 @@ function renderPendingList(){
   // built as one string and set once — appending to innerHTML re-parsed the whole table on every row
   // (23 s at login with 600 invoices)
   const html = [];
-  rows.forEach(({inv,g,idx})=>{
-    const st = STATUSES.find(s=>s.v===g.status);
-    // the text follows the garment's stage: only «جاهز»/«معلقة» get the "ready" reminder (same rule as the undelivered report)
-    const waBtn = inv.customerMobile ? `<a href="${waLink(inv.customerMobile, undeliveredWaMessage(inv,g))}" target="_blank" class="btn btn-ghost btn-sm" style="white-space:nowrap;" title="تذكير واتساب">تذكير</a>` : "";
-    html.push(`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${esc(g.fabricType)}</td>
-      <td><span class="badge ${st.cls}">${st.label}</span></td><td>${daysSinceDate(g.readyDate)} يوم</td>
-      <td style="white-space:nowrap;"><button class="btn btn-ghost btn-sm jump-to-invoice-btn" data-number="${inv.number.replace(/"/g,"&quot;")}">فتح</button> <button class="btn btn-ghost btn-sm" onclick="printCuttingCard('${inv.id}', ${idx})" title="طباعة كرت القصاص">كرت القصاص</button> ${waBtn}</td></tr>`);
+  // one row per invoice: its stuck thobes are counted, the reminder and «فتح» act on the invoice
+  groupRowsByInvoice(rows).forEach(({inv,items})=>{
+    const first = items[0].g;
+    const fabrics = [...new Set(items.map(x=>x.g.fabricType).filter(Boolean))].join("، ");
+    const oldest = Math.max(...items.map(x=>daysSinceDate(x.g.readyDate)));
+    const waBtn = inv.customerMobile ? `<a href="${waLink(inv.customerMobile, undeliveredWaMessage(inv, first))}" target="_blank" class="btn btn-ghost btn-sm" style="white-space:nowrap;" title="تذكير واتساب">تذكير</a>` : "";
+    html.push(`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${esc(fabrics||"—")}${items.length>1?` <span class="sub">(${items.length} ثياب)</span>`:""}</td>
+      <td><span class="badge ${STATUSES.find(s=>s.v===first.status)?.cls||""}">${items.every(x=>x.g.status===first.status) ? (STATUSES.find(s=>s.v===first.status)?.label||first.status) : "حالات مختلفة"}</span></td><td>${oldest} يوم</td>
+      <td style="white-space:nowrap;"><button class="btn btn-ghost btn-sm jump-to-invoice-btn" data-number="${inv.number.replace(/"/g,"&quot;")}">فتح</button> ${waBtn}</td></tr>`);
   });
   tbody.innerHTML = html.join("");
   document.querySelectorAll(".jump-to-invoice-btn").forEach(btn=> btn.addEventListener("click", ()=> jumpToInvoice(btn.dataset.number)));
