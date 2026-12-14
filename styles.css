@@ -952,7 +952,7 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 /* on the computer a line with nothing to open takes no space for its arrow */
 @media (min-width:601px){ tr.line-desk-none > td.debt-arrow{width:0 !important;min-width:0 !important;padding:0 !important;border:0 !important;font-size:0 !important;overflow:hidden;} }
 /* on the computer a line with nothing to open does not react to a press: no hover, no highlight, no detail */
-@media (min-width:601px){ tr.line-desk-none{pointer-events:none;cursor:default;} }
+@media (min-width:601px){ tr.line-desk-none{pointer-events:none;cursor:default;} tr.line-desk-none button, tr.line-desk-none select, tr.line-desk-none input, tr.line-desk-none a{pointer-events:auto;} }
 .lin-table thead th:last-child{width:0;padding:0;}
 .lin-table td{vertical-align:middle;}
 /* returns and deleted invoices: three key columns and the arrow on the phone; the rest opens under the line */

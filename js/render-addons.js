@@ -762,19 +762,22 @@ function renderAlterationsLog(){
     });
   }
   if(!rows.length){ el.innerHTML = `<p class="sub">${query?"ما فيه نتائج مطابقة.":"ما فيه ثياب معادة للتعديل مسجّلة بعد."}</p>`; return; }
-  el.innerHTML = rows.map(a=>{
+  const cols = [
+    {h:"التعديل", vis:true}, {h:"الحالة", vis:true}, {h:"السبب", vis:false}, {h:"المتسبب", vis:false},
+    {h:"الخياط الأصلي", vis:false}, {h:"تاريخ الاستلام", vis:false}, {h:"ملاحظات / المقاسات", vis:false}, {h:"طباعة", vis:false}
+  ];
+  el.innerHTML = qcLineTable(cols, rows.map(a=>{
     const inv = state.invoices.find(i=>i.id===a.invoiceId);
     const garmentTailor = inv && inv.garments[a.garmentIndex] ? (inv.garments[a.garmentIndex].tailor||"—") : "—";
-    const statusTxt = a.status==="pending" ? `<span style="color:var(--gold-soft);">بانتظار الخياط</span>` : `<span style="color:var(--profit);">تم — ${a.dateCompleted}</span>`;
-    return `<div class="garment-card"><span class="tag">تعديل #${a.alterationNumber||"—"} — فاتورة ${a.invoiceNumber} — ثوب ${a.garmentIndex+1}</span>
-      <p class="sub" style="margin:6px 0;">السبب: ${esc(a.reason)} — المتسبب: ${esc(a.responsible)} — الخياط الأصلي: ${esc(garmentTailor)} — استُلم بتاريخ ${a.dateReceived}</p>
-      ${a.notes?`<p class="sub">ملاحظات: ${esc(a.notes)}</p>`:""}
-      <p>${statusTxt}</p>
-      ${(a.measurementChanges||[]).length ? `<p class="sub">تعديل المقاسات: ${a.measurementChanges.map(c=>`${esc(c.label)} ${c.from??"—"} ← ${c.to??"—"}`).join("، ")}</p>` : ""}
-      <div class="actions-row" style="margin-top:4px;"><button class="btn btn-ghost btn-sm" onclick="printAlterationInvoice('${a.id}')">طباعة فاتورة التعديل</button>
-      ${inv ? `<button class="btn btn-ghost btn-sm" onclick="printCuttingCard('${inv.id}', ${a.garmentIndex})">عرض كرت المقاسات</button>` : ""}</div>
-    </div>`;
-  }).join("");
+    const statusTxt = a.status==="pending" ? `<span style="color:var(--gold-soft);">بانتظار الخياط</span>` : `<span style="color:var(--profit);white-space:nowrap;">تم — <span dir="ltr" style="unicode-bidi:isolate;">${a.dateCompleted||"—"}</span></span>`;
+    const notesTxt = [a.notes?`ملاحظات: ${esc(a.notes)}`:"", (a.measurementChanges||[]).length ? `تعديل المقاسات: ${a.measurementChanges.map(c=>`${esc(c.label)} ${c.from??"—"} ← ${c.to??"—"}`).join("، ")}` : ""].filter(Boolean).join(" — ") || "—";
+    const btns = `<div class="actions-row" style="margin-top:0;"><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); printAlterationInvoice('${a.id}')">طباعة فاتورة التعديل</button>${inv ? `<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); printCuttingCard('${inv.id}', ${a.garmentIndex})">عرض كرت المقاسات</button>` : ""}</div>`;
+    return {
+      cells:[`<span style="white-space:nowrap;">#${a.alterationNumber||"—"} — ${esc(a.invoiceNumber)} — ثوب ${a.garmentIndex+1}</span>`, statusTxt,
+        esc(a.reason), esc(a.responsible), esc(garmentTailor), `<span style="white-space:nowrap;">${ltrDates(a.dateReceived||"—")}</span>`, notesTxt, btns],
+      detail:[`السبب: ${esc(a.reason)}`, `المتسبب: ${esc(a.responsible)}`, `الخياط الأصلي: ${esc(garmentTailor)}`, `استُلم بتاريخ: ${a.dateReceived||"—"}`, notesTxt!=="—"?notesTxt:"", btns]
+    };
+  }), "alter-log-table");
 }
 
 function addLegacyItem(){
