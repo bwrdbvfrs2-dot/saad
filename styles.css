@@ -994,3 +994,6 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
   .wlog-table thead th:nth-child(5){width:10%;padding:0;}
   .aud-table td, .wlog-table td{white-space:normal;}
 }
+
+/* صيانة خارجية: البطاقة تنفتح بالضغط تحت السطر، والتاريخ على سطر واحد */
+@media (max-width:600px){ .rep-table td{white-space:normal;} .rep-table td:first-child{white-space:nowrap;} }
