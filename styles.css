@@ -806,3 +806,13 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 }
 /* legacy list on the computer: a delivered item with no notes has nothing under it, so no arrow and no empty row */
 @media (min-width:601px){ .leg-table tr.leg-empty-desk{cursor:default;} .leg-table tr.leg-empty-desk:hover td{background:none;} .leg-table tr.leg-empty-desk .debt-arrow{visibility:hidden;} .leg-table tr.debt-detail.leg-empty-desk{display:none !important;} }
+/* purchases list: number, supplier, total and the arrow on the phone; the rest and the buttons open under the line */
+@media (max-width:600px){
+  .pur-table{table-layout:fixed;width:100%;min-width:0;}
+  .pur-table th,.pur-table td{white-space:normal;}
+  .pur-table th:nth-child(1),.pur-table td:nth-child(1){width:22%;}
+  .pur-table th:nth-child(4),.pur-table td:nth-child(4){width:42%;}
+  .pur-table th:nth-child(7),.pur-table td:nth-child(7){width:26%;}
+  .pur-table th:last-child,.pur-table td:last-child{width:10%;text-align:end;}
+}
+@media (min-width:601px){ .pur-table tr.debt-detail > td{padding:8px 10px;} }

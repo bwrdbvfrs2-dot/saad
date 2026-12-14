@@ -358,7 +358,7 @@ function decorateRiyalIn(root){
   });
 }
 // the list screens that show amounts with the symbol; they are re-decorated whenever their content is redrawn
-const RIYAL_WATCH_IDS = ["tab-customerDebts","tab-invoicesList","tab-distribution","tab-itemCards","tab-legacy","expensesBody","deletedExpensesView"];
+const RIYAL_WATCH_IDS = ["tab-customerDebts","tab-invoicesList","tab-distribution","tab-itemCards","tab-legacy","tab-purchases","expensesBody","deletedExpensesView"];
 function startRiyalWatch(){
   RIYAL_WATCH_IDS.forEach(id=>{
     const el = document.getElementById(id);

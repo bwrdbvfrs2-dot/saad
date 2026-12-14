@@ -1066,6 +1066,7 @@ function renderPurchases(){
   const groups = []; const byNo = {};
   state.purchases.forEach(p=>{ const k = String(p.invoiceNo); if(!byNo[k]){ byNo[k] = []; groups.push(byNo[k]); } byNo[k].push(p); });
   const isAdmin = currentUser && currentUser.role==="مدير";
+  // one line per purchase invoice (number, supplier, total, arrow); the rest and the buttons open under it
   tbody.innerHTML = groups.length ? groups.slice().reverse().map(lines=>{
     const p = lines[0];
     const sup = state.suppliers.find(s=>s.id===p.supplierId);
@@ -1073,9 +1074,12 @@ function renderPurchases(){
     const total = lines.reduce((a,x)=>a+x.total,0);
     const img = lines.find(x=>x.imageData);
     const locked = purchaseInvoiceLocked(lines);
-    return `<tr><td>${p.invoiceNo||"—"}${p.editedAt?`<br><span class="sub" style="font-size:10.5px;">معدّلة ${esc(p.editedAt)}</span>`:""}</td><td>${esc(p.supplierInvoiceNo||"—")}</td><td>${p.date}</td><td>${sup?esc(sup.name):"—"}</td>
-      <td>${lines.length>1?`<b>${lines.length} أصناف:</b> `:""}${names.join("، ")}</td><td>${lines.length>1?lines.map(x=>x.quantity).join(" + "):p.quantity}</td><td>${total.toFixed(0)} ﷼</td><td>${p.payStatus==="paid"?"مدفوعة":"آجلة"}</td>
-      <td style="white-space:nowrap;"><button class="icon-btn" onclick="printPurchaseInvoice('${p.id}')" title="طباعة"><i data-lucide="printer"></i></button>${img?`<button class="icon-btn" onclick="previewPurchaseImage('${img.id}')" title="معاينة صورة فاتورة المورد"><i data-lucide="eye"></i></button>`:""}${isAdmin?`<button class="icon-btn" onclick="startEditPurchase('${esc(String(p.invoiceNo))}')" title="${locked?esc(locked):"تعديل الفاتورة"}"${locked?' style="opacity:.4;"':""}><i data-lucide="pencil"></i></button>`:""}</td></tr>`;
+    const qtyTxt = lines.length>1 ? lines.map(x=>x.quantity).join(" + ") : p.quantity;
+    const statusTxt = p.payStatus==="paid" ? "مدفوعة" : "آجلة";
+    const buttons = `<button class="icon-btn" onclick="printPurchaseInvoice('${p.id}')" title="طباعة"><i data-lucide="printer"></i></button>${img?`<button class="icon-btn" onclick="previewPurchaseImage('${img.id}')" title="معاينة صورة فاتورة المورد"><i data-lucide="eye"></i></button>`:""}${isAdmin?`<button class="icon-btn" onclick="startEditPurchase('${esc(String(p.invoiceNo))}')" title="${locked?esc(locked):"تعديل الفاتورة"}"${locked?' style="opacity:.4;"':""}><i data-lucide="pencil"></i></button>`:""}`;
+    return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${p.invoiceNo||"—"}${p.editedAt?`<br><span class="sub" style="font-size:10.5px;">معدّلة ${esc(p.editedAt)}</span>`:""}</td><td class="debt-desk">${esc(p.supplierInvoiceNo||"—")}</td><td class="debt-desk">${p.date}</td><td>${sup?esc(sup.name):"—"}</td>
+      <td class="debt-desk">${lines.length>1?`<b>${lines.length} أصناف:</b> `:""}${names.join("، ")}</td><td class="debt-desk">${qtyTxt}</td><td class="amt-cell">${total.toFixed(0)} ﷼</td><td class="debt-desk">${statusTxt}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail" style="display:none;"><td colspan="9"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">رقم فاتورة المورد: ${esc(p.supplierInvoiceNo||"—")} · التاريخ: ${p.date} · الأصناف: ${names.join("، ")} · الكمية: ${qtyTxt} · الحالة: ${statusTxt}</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${buttons}</div></td></tr>`;
   }).join("") : `<tr><td colspan="9">${emptyStateHtml("shopping-cart","ما فيه مشتريات مسجّلة بعد.")}</td></tr>`;
   refreshLucideIcons();
 }
