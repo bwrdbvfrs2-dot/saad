@@ -1302,41 +1302,56 @@ function renderEntitlementPreview(){
 // the employees as name buttons; picking one opens only his card and his statement below it
 let payrollSelectedUser = "";
 function selectPayrollUser(username){
-  payrollSelectedUser = username;
+  // tapping the open line again closes it
+  payrollSelectedUser = payrollSelectedUser===username ? "" : username;
   renderPayrollTab();
-  if($("empStmtUser")){ $("empStmtUser").value = username; $("empStmtFrom").value = ""; $("empStmtTo").value = ""; showEmployeeStatement(); }
-  const card = $("payrollList"); if(card) card.scrollIntoView({behavior:"smooth", block:"start"});
+  if(payrollSelectedUser && $("empStmtUser")){ $("empStmtUser").value = username; $("empStmtFrom").value = ""; $("empStmtTo").value = ""; showEmployeeStatement(); }
+  const card = $("payrollList"); if(card && payrollSelectedUser) card.scrollIntoView({behavior:"smooth", block:"start"});
 }
 function renderPayrollTab(){
   const el = $("payrollList");
   if(!el || !currentUser || currentUser.role!=="مدير") return;
   renderEmployeeStatementSelect();
   if(payrollSelectedUser && !state.users.some(u=>u.username===payrollSelectedUser)) payrollSelectedUser = "";
-  const chips = `<div class="payroll-chips">${state.users.map(u=>{ const bal = employeeBalance(u.username);
-    return `<button type="button" class="payroll-chip${u.username===payrollSelectedUser?" active":""}" onclick="selectPayrollUser('${u.username.replace(/\\/g,"\\\\").replace(/'/g,"\\'")}')">
-      <span class="pc-avatar">${esc((u.username||"?").trim().charAt(0).toUpperCase())}</span>
-      <span class="pc-text"><b>${esc(u.username)}</b><small>${esc(u.role)} — ${fmtSar(bal)} ﷼</small></span></button>`; }).join("")}</div>`;
+  // one line per employee (name, role, balance, arrow); tapping a line opens that employee's card under it
+  const userLine = u=>{
+    const bal = employeeBalance(u.username);
+    const open = u.username===payrollSelectedUser;
+    const uname = u.username.replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+    const line = `<tr class="debt-line${open?" pay-open":""}" onclick="selectPayrollUser('${uname}')"><td><b>${esc(u.username)}</b></td><td>${esc(u.role)}</td><td class="amt-cell" style="color:${bal>0?'var(--loss)':'var(--profit)'};">${fmtSar(bal)} ﷼</td><td class="debt-arrow">${open?"⌄":"›"}</td></tr>`;
+    if(!open) return line;
+    return line + `<tr class="debt-detail"><td colspan="4" class="sup-open">${payrollCardHtml(u, bal)}</td></tr>`;
+  };
+  el.innerHTML = `<div class="table-wrap"><table class="pay-table"><thead><tr><th>الموظف</th><th>الدور</th><th>المستحق</th><th></th></tr></thead><tbody>${state.users.map(userLine).join("")}</tbody></table></div>`
+    + (payrollSelectedUser ? "" : `<p class="sub" style="margin-top:10px;">اختر موظف عشان تفتح صفحته: المستحق، صرف راتب أو سلفة أو خصم، آخر الحركات، وكشف حسابه.</p>`);
   const stmtWrap = $("empStmtWrap"); if(stmtWrap) stmtWrap.style.display = payrollSelectedUser ? "" : "none";
-  if(!payrollSelectedUser){ el.innerHTML = chips + `<p class="sub" style="margin-top:10px;">اختر موظف عشان تفتح صفحته: المستحق، صرف راتب أو سلفة أو خصم، آخر الحركات، وكشف حسابه.</p>`; return; }
-  el.innerHTML = chips + state.users.filter(u=>u.username===payrollSelectedUser).map(u=>{
-    const balance = employeeBalance(u.username);
-    const history = state.payrollLedger.filter(e=>e.username===u.username).slice().reverse().slice(0,15);
-    const historyHtml = history.length ? history.map(e=>{
+  document.querySelectorAll(".pr-type").forEach(sel=> sel.addEventListener("change", ()=>{
+    const wrap = document.querySelector(`.pr-box-wrap[data-user="${sel.dataset.user}"]`);
+    wrap.style.display = sel.value==="deduction" ? "none" : "";
+  }));
+  document.querySelectorAll(".submit-payroll-btn").forEach(btn=> btn.addEventListener("click", ()=> submitPayrollEntry(btn.dataset.username)));
+}
+// the open employee's card: the amount due, the entry form and the movements (each one opens under its line)
+function payrollCardHtml(u, balance){
+  const history = state.payrollLedger.filter(e=>e.username===u.username).slice().reverse().slice(0,15);
+  const historyHtml = history.length ? `<div class="table-wrap" style="margin-top:6px;"><table class="pay-table pay-hist"><thead><tr><th>الحركة</th><th>المبلغ</th><th class="debt-desk">التاريخ</th><th class="debt-desk">ملاحظة</th><th></th></tr></thead><tbody>${history.map(e=>{
       const credit = e.type==="entitlement" || e.type==="bonus";
       const lbl = e.type==="entitlement"?"استحقاق":e.type==="bonus"?"مكافأة":e.type==="payment"?"دفعة":e.type==="advance"?"سلفة":"خصم";
       const sign = credit ? "+" : "-";
       const color = credit ? "var(--profit)" : "var(--loss)";
       const printBtn = ["payment","advance","deduction"].includes(e.type) && e.id ? `<button class="btn btn-ghost btn-sm" style="padding:2px 8px;" onclick="printPayrollReceipt('${e.id}')">طباعة سند</button>` : "";
-      return `<div class="payment-row"><span style="color:${color};">${sign}${e.amount.toFixed(0)} ﷼</span><span>${lbl}${e.voucherNo?` #${e.voucherNo}`:""}</span><span style="color:var(--muted);">${e.date}</span>${e.note?`<span style="color:var(--muted);">${esc(e.note)}</span>`:""}${printBtn}</div>`;
-    }).join("") : `<p class="sub">ما فيه حركات بعد.</p>`;
-    return `<div class="garment-card">
-      <span class="tag">${u.username} — ${u.role}</span>
-      <p style="margin:6px 0;font-weight:700;color:${balance>0?'var(--loss)':'var(--profit)'};">المستحق له: ${balance.toFixed(0)} ريال</p>
-      ${(()=>{ const el = advanceEligibility(u.username); return `<p class="sub" style="margin:0 0 6px;color:${el.ok?"var(--profit)":"var(--muted)"};">${el.ok ? `السلفة متاحة (حتى ${el.balance.toFixed(0)} ريال)` : `السلفة غير متاحة: ${esc(el.msg)}`}${u.joinedDate?` — بداية العمل ${u.joinedDate}`:""}</p>`; })()}
+      return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${lbl}${e.voucherNo?` #${e.voucherNo}`:""}</td><td class="amt-cell" style="color:${color};">${sign}${fmtSar(e.amount)} ﷼</td><td class="debt-desk">${e.date}</td><td class="debt-desk">${e.note?esc(e.note):"—"}</td><td class="debt-arrow">›</td></tr>
+        <tr class="debt-detail" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`التاريخ: ${e.date}`, e.note?`ملاحظة: ${esc(e.note)}`:""])}</div>${printBtn?`<div>${printBtn}</div>`:""}</td></tr>`;
+    }).join("")}</tbody></table></div>` : `<p class="sub">ما فيه حركات بعد.</p>`;
+  const adv = advanceEligibility(u.username);
+  return `<div class="garment-card">
+      <span class="tag">${esc(u.username)} — ${esc(u.role)}</span>
+      <p style="margin:6px 0;font-weight:700;color:${balance>0?'var(--loss)':'var(--profit)'};">المستحق له: ${fmtSar(balance)} ﷼</p>
+      <p class="sub" style="margin:0 0 6px;color:${adv.ok?"var(--profit)":"var(--muted)"};">${adv.ok ? `السلفة متاحة (حتى ${fmtSar(adv.balance)} ﷼)` : `السلفة غير متاحة: ${esc(adv.msg)}`}${u.joinedDate?` — بداية العمل ${u.joinedDate}`:""}</p>
       <div class="row-3">
         <div class="field"><label>نوع الحركة</label><select class="pr-type" data-user="${u.username}"><option value="payment">دفعة راتب</option><option value="advance">سلفة</option><option value="deduction">خصم</option></select></div>
         <div class="field"><label>المبلغ</label><input type="number" class="pr-amount" data-user="${u.username}" min="0" placeholder="0"></div>
-        <div class="field pr-box-wrap" data-user="${u.username}"><label>من صندوقي</label><select class="pr-box" data-user="${u.username}">${userBoxes(currentUser.username).map(b=>`<option value="${b.id}">${b.name} (${typeLabel(b.type)}) — ${boxTotal(b).toFixed(0)} ﷼</option>`).join("")}</select></div>
+        <div class="field pr-box-wrap" data-user="${u.username}"><label>من صندوقي</label><select class="pr-box" data-user="${u.username}">${userBoxes(currentUser.username).map(b=>`<option value="${b.id}">${b.name} (${typeLabel(b.type)}) — ${fmtSar(boxTotal(b))} ﷼</option>`).join("")}</select></div>
       </div>
       <div class="field"><label>ملاحظة (إلزامية للخصم)</label><input type="text" class="pr-note" data-user="${u.username}"></div>
       <button class="btn btn-gold btn-sm submit-payroll-btn" data-username="${u.username.replace(/"/g,"&quot;")}">تسجيل</button>
@@ -1344,12 +1359,6 @@ function renderPayrollTab(){
       <p class="sub" style="margin-bottom:6px;">آخر الحركات:</p>
       ${historyHtml}
     </div>`;
-  }).join("");
-  document.querySelectorAll(".pr-type").forEach(sel=> sel.addEventListener("change", ()=>{
-    const wrap = document.querySelector(`.pr-box-wrap[data-user="${sel.dataset.user}"]`);
-    wrap.style.display = sel.value==="deduction" ? "none" : "";
-  }));
-  document.querySelectorAll(".submit-payroll-btn").forEach(btn=> btn.addEventListener("click", ()=> submitPayrollEntry(btn.dataset.username)));
 }
 async function submitPayrollEntry(username){
   const type = document.querySelector(`.pr-type[data-user="${username}"]`).value;

@@ -890,3 +890,20 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
   .sup-table th:last-child,.sup-table td:last-child{width:10%;text-align:end;}
 }
 .sup-open .tag{position:static !important;display:inline-block;margin:0 0 8px;}
+/* payroll: employees and movements as lines; the open employee's card and each movement's details open under the line */
+.pay-open td{background:var(--surface2);}
+@media (max-width:600px){
+  .pay-table{table-layout:fixed;width:100%;min-width:0;}
+  .pay-table td{white-space:normal;}
+  .pay-table th{white-space:nowrap;}
+  .pay-table th:nth-child(1),.pay-table td:nth-child(1){width:38%;}
+  .pay-table th:nth-child(2),.pay-table td:nth-child(2){width:24%;}
+  .pay-table th:nth-child(3),.pay-table td:nth-child(3){width:28%;white-space:nowrap;}
+  .pay-table th:last-child,.pay-table td:last-child{width:10%;text-align:end;}
+  .pay-table.pay-hist th:nth-child(1),.pay-table.pay-hist td:nth-child(1){width:44%;}
+  .pay-table.pay-hist th:nth-child(2),.pay-table.pay-hist td:nth-child(2){width:46%;white-space:nowrap;}
+}
+/* payroll: the open card stays inside the table width on the phone */
+.pay-table td[colspan] .row-2,.pay-table td[colspan] .row-3{grid-template-columns:minmax(0,1fr) !important;}
+.pay-table td[colspan] input,.pay-table td[colspan] select,.pay-table td[colspan] button{max-width:100%;min-width:0;box-sizing:border-box;}
+.pay-table td[colspan] .garment-card{margin:0;min-width:0;}

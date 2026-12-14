@@ -340,7 +340,7 @@ function decorateRiyalIn(root){
   const hits = [];
   while(walker.nextNode()){ const t = walker.currentNode; if(/\d\s*(?:﷼|ريال)/.test(t.nodeValue)) hits.push(t); }
   hits.forEach(t=>{
-    const re = /(\d[\d,]*(?:\.\d+)?)\s*(?:﷼|ريال)/g;
+    const re = /(-?\d[\d,]*(?:\.\d+)?)\s*(?:﷼|ريال)/g;
     const s = t.nodeValue, frag = document.createDocumentFragment();
     let last = 0, m;
     while((m = re.exec(s))){
@@ -360,7 +360,7 @@ function decorateRiyalIn(root){
   });
 }
 // the list screens that show amounts with the symbol; they are re-decorated whenever their content is redrawn
-const RIYAL_WATCH_IDS = ["tab-customerDebts","tab-invoicesList","tab-distribution","tab-itemCards","tab-legacy","tab-purchases","tab-purchaseReturns","tab-salesInvoice","tab-balances","tab-suppliers","expensesBody","deletedExpensesView"];
+const RIYAL_WATCH_IDS = ["tab-customerDebts","tab-invoicesList","tab-distribution","tab-itemCards","tab-legacy","tab-purchases","tab-purchaseReturns","tab-salesInvoice","tab-balances","tab-suppliers","tab-payroll","expensesBody","deletedExpensesView"];
 function startRiyalWatch(){
   RIYAL_WATCH_IDS.forEach(id=>{
     const el = document.getElementById(id);
