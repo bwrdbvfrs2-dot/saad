@@ -727,3 +727,22 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
   .debt-table th:nth-child(6),.debt-table td:nth-child(6){width:10%;}
   .debt-summary .val{font-size:15px;}
 }
+
+/* phone: the global 760px minimum is dropped so tables fit the screen (the desktop keeps it) */
+@media (max-width:600px){ table{min-width:0;} }
+
+/* one shared rule: on the phone the columns that move under the line are hidden; they show in the open line */
+.debt-phone-only{display:none;}
+@media (max-width:600px){ .inv-desk{display:none !important;} .debt-phone-only{display:block;} }
+
+/* invoice log: the line is number, customer, remaining and the arrow; details open under it */
+.inv-facts{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:12.5px;margin-bottom:4px;}
+.inv-facts > div{word-break:break-word;}
+@media (max-width:600px){
+  .inv-table{table-layout:fixed;width:100%;min-width:0;}
+  .inv-table th{white-space:normal;}
+  .inv-table th:nth-child(1),.inv-table td:nth-child(1){width:26%;}
+  .inv-table th:nth-child(2),.inv-table td:nth-child(2){width:40%;}
+  .inv-table th:nth-child(6),.inv-table td:nth-child(6){width:22%;text-align:end;}
+  .inv-table th:last-child,.inv-table td:last-child{width:12%;}
+}

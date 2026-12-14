@@ -139,9 +139,34 @@ function renderInvoiceLog(curInvoices){
       <td>${fmtSar(s)} ﷼${disc>0.004?`<br><span class="sub" style="font-size:10px;">قبل الخصم ${fmtSar(gross)} — خصم ${fmtSar(disc)}</span>`:""}</td><td>${fmtSar(paid)} ﷼</td><td>${fmtSar(rem)} ﷼</td>
       ${showProfit ? `<td>${profitCell}</td>` : ""}
       <td style="white-space:nowrap;"><button class="btn btn-gold btn-sm" onclick="openInvoiceFromLog('${inv.id}')" title="فتح الفاتورة: المراحل والدفعات والتسليم">فتح</button> ${isAdmin?`<button class="btn btn-ghost btn-sm" style="color:var(--gold-soft);border-color:var(--gold-soft);" onclick="editInvoice('${inv.id}')" title="تعديل الفاتورة">تعديل</button> <button class="btn btn-ghost btn-sm" onclick="createInvoiceReturn('${inv.id}')" title="تسجيل مرتجع">مرتجع</button>`:returnRequestButtonHtml(inv)}<button class="icon-btn" onclick="editInvoiceMeasurements('${inv.id}')" title="تعديل المقاس"><i data-lucide="ruler"></i></button><button class="icon-btn" onclick="printCustomerReceipt('${inv.id}')" title="طباعة فاتورة المستفيد"><i data-lucide="printer"></i></button><button class="icon-btn" onclick="shareReceiptViaWhatsApp('${inv.id}')" title="إرسال الفاتورة واتساب"><i data-lucide="send"></i></button>${inv.einvoice?`<button class="icon-btn" onclick="showEinvoiceDetails('${inv.id}')" title="بيانات الفوترة الإلكترونية"><i data-lucide="receipt"></i></button>`:""}</td>`;
-    body.appendChild(tr);
+    // one row per invoice like the debts page: the line shows the number, customer, remaining and an arrow;
+    // the rest (date, totals, profit, the actions and the item statuses) opens under it
+    const group=document.createElement("tbody"); group.className="debt-group";
+    const cells=[...tr.children]; const actionsCell=cells.pop();
+    // the actions move under the line (both screens); the profit cell keeps its number, its explanation goes under the line
+    const profitTd = showProfit ? cells[6] : null;
+    const profitHtml = profitTd ? profitTd.innerHTML : "";
+    const pNum = profitTd ? (profitTd.querySelector(":scope > span")||{outerHTML:"—"}).outerHTML : "";
+    const pNote = profitTd ? profitHtml.replace(/^\s*<span[^>]*>[\s\S]*?<\/span>/, "").trim() : "";
+    if(profitTd) profitTd.innerHTML = pNum;
+    [2,3,4].forEach(i=>cells[i]&&cells[i].classList.add("inv-desk"));
+    if(profitTd) profitTd.classList.add("inv-desk");
+    actionsCell.remove();
+    tr.classList.add("debt-line"); tr.setAttribute("onclick","toggleDebtRow(this)");
+    tr.appendChild(Object.assign(document.createElement("td"),{className:"debt-arrow", textContent:"›"}));
+    group.appendChild(tr);
     const badges = inv.garments.map(g=>{const st=STATUSES.find(x=>x.v===g.status);return `<span class="badge ${st.cls}">${st.label}${esc(g.tailor?" — "+g.tailor:"")}</span>`;}).join(" ");
-    const tr2=document.createElement("tr"); tr2.innerHTML=`<td colspan="${showProfit?8:7}" style="padding-top:0;padding-bottom:14px;">${badges}</td>`; body.appendChild(tr2);
+    const det=document.createElement("tr"); det.className="debt-detail"; det.style.display="none";
+    const phoneFacts = `<div class="debt-phone-only inv-facts">
+        <div><span class="sub">التاريخ</span> ${esc(inv.date||"—")}</div>
+        <div><span class="sub">إجمالي</span> ${cells[3]?cells[3].innerHTML:"—"}</div>
+        <div><span class="sub">مقبوض</span> ${cells[4]?cells[4].innerHTML:"—"}</div>
+        ${showProfit ? `<div><span class="sub">الربح</span> ${pNum}</div>` : ""}</div>`;
+    const profitNote = showProfit && pNote ? `<div class="inv-profit-note sub" style="font-size:11.5px;margin:4px 0;">${pNote}</div>` : "";
+    det.innerHTML = `<td colspan="${(showProfit?8:7)}"><div>${phoneFacts}${profitNote}<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;">${actionsCell.innerHTML}</div><div>${badges}</div></div></td>`;
+    group.appendChild(det);
+    // the rows go straight into the table body: a tbody inside the table body breaks the column alignment
+    [...group.children].forEach(r=>body.appendChild(r));
   });
 
   refreshLucideIcons();
