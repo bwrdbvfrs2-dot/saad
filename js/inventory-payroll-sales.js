@@ -2882,13 +2882,20 @@ function renderSearch(){
     if(!gr){ gr = {key, inv:r.inv, g:r.g, price:r.price, receipt, count:0}; groups.push(gr); }
     gr.count++;
   });
+  // one line per invoice group (number, status, total, arrow); the tailor, price, count, receipt and the details button open under the line
   tbody.innerHTML = groups.map(gr=>{ const st=STATUSES.find(x=>x.v===gr.g.status);
-    return `<tr><td>${esc(gr.inv.number)}</td><td>${esc(gr.g.tailor||"—")}</td><td><span class="badge ${st.cls}">${st.label}</span></td><td>${fmtSar(gr.price)} ﷼</td><td>${gr.count}</td><td>${fmtSar(gr.price*gr.count)} ﷼</td><td>${esc(gr.receipt)}</td><td><button class="btn btn-ghost btn-sm" title="تفاصيل الفاتورة" aria-label="تفاصيل الفاتورة" onclick="showInvoiceDetails('${gr.inv.id}')"><i data-lucide="file-text"></i></button></td></tr>`; }).join("");
+    return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${esc(gr.inv.number)}</td><td class="debt-desk">${esc(gr.g.tailor||"—")}</td><td><span class="badge ${st.cls}">${st.label}</span></td><td class="debt-desk amt-cell">${fmtSar(gr.price)} ﷼</td><td class="debt-desk">${gr.count}</td><td class="amt-cell">${fmtSar(gr.price*gr.count)} ﷼</td><td class="debt-desk">${esc(gr.receipt)}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail" style="display:none;"><td colspan="8"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`الخياط: ${esc(gr.g.tailor||"—")}`, `سعر البيع: ${fmtSar(gr.price)} ﷼`, `عدد الثياب: ${gr.count}`, `رقم إيصال التسليم: ${esc(gr.receipt)}`])}</div><button class="btn btn-ghost btn-sm" title="تفاصيل الفاتورة" aria-label="تفاصيل الفاتورة" onclick="showInvoiceDetails('${gr.inv.id}')"><i data-lucide="file-text"></i> تفاصيل الفاتورة</button></td></tr>`; }).join("");
   const live = rows.filter(r=> r.g.status!=="ملغي" || fStatus==="ملغي");
   const totalAmt = live.reduce((a,r)=>a+r.price,0);
-  if(foot) foot.innerHTML = `<tr style="font-weight:800;"><td colspan="4">الإجمالي${live.length!==rows.length?" (بدون الملغي)":""}</td><td>${live.length}</td><td>${fmtSar(totalAmt)} ﷼</td><td colspan="2"></td></tr>`;
+  if(foot) foot.innerHTML = `<tr style="font-weight:800;"><td>الإجمالي${live.length!==rows.length?" (بدون الملغي)":""}</td><td class="debt-desk"></td><td></td><td class="debt-desk"></td><td class="debt-desk">${live.length}</td><td class="amt-cell">${fmtSar(totalAmt)} ﷼</td><td class="debt-desk"></td><td></td></tr>`;
   // average sale price per thobe: all thobes, then by category
-  const avgRow = (label, list)=>{ const t = list.reduce((a,r)=>a+r.price,0); return list.length ? `<tr${label==="كل الثياب"?' style="font-weight:800;"':""}><td>${label}</td><td>${list.length}</td><td>${fmtSar(t)} ﷼</td><td>${fmtSar(Math.round(t/list.length*100)/100)} ﷼</td></tr>` : ""; };
+  // one line per category (name, average, arrow); the thobe count and the total open under the line on the phone
+  const avgRow = (label, list)=>{ const t = list.reduce((a,r)=>a+r.price,0); if(!list.length) return "";
+    const bold = label==="كل الثياب" ? ' style="font-weight:800;"' : "";
+    const avg = fmtSar(Math.round(t/list.length*100)/100);
+    return `<tr class="debt-line line-desk-none"${bold} onclick="toggleDebtRow(this)"><td>${label}</td><td>${list.length}</td><td class="debt-desk amt-cell">${fmtSar(t)} ﷼</td><td class="amt-cell">${avg} ﷼</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`إجمالي البيع: ${fmtSar(t)} ﷼`])}</div></td></tr>`; };
   if(avgBody) avgBody.innerHTML = avgRow("كل الثياب", live)
     + BODY_CATEGORIES.map(c=> avgRow(c, live.filter(r=>(r.g.category||"رجال")===c))).join("")
     + avgRow("أجرة تفصيل (بدون قماش)", live.filter(r=>!r.g.itemCardId))

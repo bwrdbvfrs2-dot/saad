@@ -917,3 +917,22 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
   .arc-table th:nth-child(5),.arc-table td:nth-child(5){width:28%;white-space:nowrap;}
   .arc-table th:last-child,.arc-table td:last-child{width:10%;text-align:end;}
 }
+/* invoice status search: number, status, total and arrow on the phone; the tailor, price, count, receipt and details button open under the line */
+@media (max-width:600px){
+  .srch-table{table-layout:fixed;width:100%;min-width:0;}
+  .srch-table td{white-space:normal;}
+  .srch-table th{white-space:nowrap;}
+  .srch-table th:nth-child(1),.srch-table td:nth-child(1){width:26%;}
+  .srch-table th:nth-child(3),.srch-table td:nth-child(3){width:34%;}
+  .srch-table th:nth-child(6),.srch-table td:nth-child(6){width:30%;white-space:nowrap;}
+  .srch-table th:last-child,.srch-table td:last-child{width:10%;text-align:end;}
+}
+@media (max-width:600px){
+  .avg-table{table-layout:fixed;width:100%;min-width:0;}
+  .avg-table td{white-space:normal;}
+  .avg-table th{white-space:nowrap;}
+  .avg-table th:nth-child(1),.avg-table td:nth-child(1){width:38%;}
+  .avg-table th:nth-child(2),.avg-table td:nth-child(2){width:22%;}
+  .avg-table th:nth-child(4),.avg-table td:nth-child(4){width:30%;white-space:nowrap;}
+  .avg-table th:last-child,.avg-table td:last-child{width:10%;text-align:end;}
+}
