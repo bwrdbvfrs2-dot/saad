@@ -757,3 +757,25 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
   .dist-table th:last-child,.dist-table td:last-child{width:14%;text-align:end;}
   .dist-table .badge{white-space:normal;}
 }
+
+/* expenses list: number, category, amount and the arrow on the phone */
+@media (max-width:600px){
+  .exp-table{table-layout:fixed;width:100%;min-width:0;}
+  .exp-table th,.exp-table td{white-space:normal;}
+  .exp-table th:nth-child(1),.exp-table td:nth-child(1){width:26%;}
+  .exp-table th:nth-child(3),.exp-table td:nth-child(3){width:36%;}
+  .exp-table th:nth-child(5),.exp-table td:nth-child(5){width:28%;}
+  .exp-table th:last-child,.exp-table td:last-child{width:10%;text-align:end;}
+  .exp-table td.amt-cell{white-space:nowrap;}
+}
+/* the deleted-expenses list on the phone: the same four columns, widths add up to the full table */
+@media (max-width:600px){
+  .del-table th:nth-child(1),.del-table td:nth-child(1){width:26%;}
+  .del-table th:nth-child(3),.del-table td:nth-child(3){width:36%;}
+  .del-table th:nth-child(4),.del-table td:nth-child(4){width:28%;}
+  .del-table th:last-child,.del-table td:last-child{width:10%;}
+  .del-table td.amt-cell{white-space:nowrap;}
+}
+
+/* amounts never break onto two lines */
+.amt-cell{white-space:nowrap;}

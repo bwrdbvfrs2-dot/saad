@@ -2332,19 +2332,26 @@ function renderBalancesTab(){
   // expenses log
   const expTbody = $("expensesBody");
   const visibleExpenses = state.expenses.slice().reverse();
+  // one line per expense (number, category, amount, arrow); the rest and the delete button open under it
   expTbody.innerHTML = visibleExpenses.length ? visibleExpenses.map(e=>{
     const cat = state.expenseCategories.find(c=>c.id===e.categoryId);
     const box = findCashBox(e.sourceBoxId);
-    return `<tr><td>${e.voucherNo?`صرف ${e.voucherNo}`:"—"}</td><td>${e.date}</td><td>${cat?esc(cat.label):"—"}</td><td>${esc(e.subItemLabel||"—")}</td><td>${e.amount.toFixed(0)} ﷼</td><td>${esc([e.paidTo, e.storeName].filter(Boolean).join(" — ")||"—")}</td><td>${esc(e.notes||"—")}</td><td>${box?esc(box.name):"—"}</td><td>${canDeleteExpense(e) ? `<button class="icon-btn" title="حذف المصروف (مسجّل بالخطأ)" aria-label="حذف المصروف" onclick="deleteExpense('${e.id}')"><i data-lucide="trash-2"></i></button>` : ""}</td></tr>`;
+    const paidTo = esc([e.paidTo, e.storeName].filter(Boolean).join(" — ")||"—");
+    const del = canDeleteExpense(e) ? `<button class="icon-btn" title="حذف المصروف (مسجّل بالخطأ)" aria-label="حذف المصروف" onclick="deleteExpense('${e.id}')"><i data-lucide="trash-2"></i></button>` : "";
+    return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${e.voucherNo?`صرف ${e.voucherNo}`:"—"}</td><td class="debt-desk">${e.date}</td><td>${cat?esc(cat.label):"—"}</td><td class="debt-desk">${esc(e.subItemLabel||"—")}</td><td class="amt-cell">${e.amount.toFixed(0)} ﷼</td><td class="debt-desk">${paidTo}</td><td class="debt-desk">${esc(e.notes||"—")}</td><td class="debt-desk">${box?esc(box.name):"—"}</td><td class="debt-arrow">›</td></tr>`
+      + `<tr class="debt-detail" style="display:none;"><td colspan="9"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">التاريخ: ${e.date} · البند: ${esc(e.subItemLabel||"—")} · دفع لمن: ${paidTo} · البيان: ${esc(e.notes||"—")} · مصدر الدفع: ${box?esc(box.name):"—"}</div><div style="display:flex;gap:6px;flex-wrap:wrap;">${del}</div></td></tr>`;
   }).join("") : `<tr><td colspan="9">${emptyStateHtml("receipt","ما فيه مصروفات مسجّلة بعد.")}</td></tr>`;
   // deleted expenses: the manager and the accountant see all of them, anyone else the ones they deleted
   const delEl = $("deletedExpensesView");
   if(delEl){
     const seeAll = currentUser.role==="مدير" || currentUser.role==="محاسب";
     const dels = (state.deletedExpensesLog||[]).filter(d=> seeAll || d.deletedBy===currentUser.username).slice().reverse();
-    delEl.innerHTML = dels.length ? `<div class="table-wrap"><table><thead><tr><th>رقم السند</th><th>تاريخ المصروف</th><th>التصنيف</th><th>المبلغ</th><th>دفع لمن</th><th>سجّله</th><th>حذفه</th><th>وقت الحذف</th><th>السبب</th></tr></thead><tbody>${
+    delEl.innerHTML = dels.length ? `<div class="table-wrap"><table class="exp-table del-table"><thead><tr><th>رقم السند</th><th class="debt-desk">تاريخ المصروف</th><th>التصنيف</th><th>المبلغ</th><th class="debt-desk">دفع لمن</th><th class="debt-desk">سجّله</th><th class="debt-desk">حذفه</th><th class="debt-desk">وقت الحذف</th><th class="debt-desk">السبب</th><th></th></tr></thead><tbody>${
       dels.map(d=>{ const cat = state.expenseCategories.find(c=>c.id===d.categoryId); const box = findCashBox(d.sourceBoxId);
-        return `<tr><td>${d.voucherNo?`صرف ${d.voucherNo}`:"—"}</td><td>${esc(d.date||"—")}</td><td>${cat?esc(cat.label):"—"}${d.subItemLabel?` / ${esc(d.subItemLabel)}`:""}</td><td>${fmtSar(d.amount||0)} ﷼${box?`<br><span class="sub" style="font-size:10.5px;">رجع لـ${esc(box.name)}</span>`:""}</td><td>${esc(d.paidTo||"—")}</td><td>${esc(d.recordedBy||"—")}</td><td>${esc(d.deletedBy||"—")}</td><td style="white-space:nowrap;">${d.deletedAt?new Date(d.deletedAt).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh",dateStyle:"short",timeStyle:"short"}):"—"}</td><td>${esc(d.deleteReason||"—")}</td></tr>`; }).join("")
+        const when = d.deletedAt ? new Date(d.deletedAt).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh",dateStyle:"short",timeStyle:"short"}) : "—";
+        const refund = box ? `رجع لـ${esc(box.name)}` : "";
+        return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${d.voucherNo?`صرف ${d.voucherNo}`:"—"}</td><td class="debt-desk">${esc(d.date||"—")}</td><td>${cat?esc(cat.label):"—"}${d.subItemLabel?` / ${esc(d.subItemLabel)}`:""}</td><td class="amt-cell">${fmtSar(d.amount||0)} ﷼</td><td class="debt-desk">${esc(d.paidTo||"—")}</td><td class="debt-desk">${esc(d.recordedBy||"—")}</td><td class="debt-desk">${esc(d.deletedBy||"—")}</td><td class="debt-desk" style="white-space:nowrap;">${when}</td><td class="debt-desk">${esc(d.deleteReason||"—")}</td><td class="debt-arrow">›</td></tr>`
+          + `<tr class="debt-detail" style="display:none;"><td colspan="10"><div style="font-size:12px;color:var(--muted);margin-bottom:6px;">تاريخ المصروف: ${esc(d.date||"—")} · دفع لمن: ${esc(d.paidTo||"—")} · سجّله: ${esc(d.recordedBy||"—")} · حذفه: ${esc(d.deletedBy||"—")} · وقت الحذف: ${when} · السبب: ${esc(d.deleteReason||"—")}${refund?` · ${refund}`:""}</div></td></tr>`; }).join("")
     }</tbody></table></div>` : `<p class="sub">ما فيه مصروفات محذوفة.</p>`;
   }
   refreshLucideIcons();
