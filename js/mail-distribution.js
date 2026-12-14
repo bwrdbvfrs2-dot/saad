@@ -865,10 +865,10 @@ function renderOverdueDashboard(targetId, withOpenBtn){
         const g = items[0].g;
         const sameStatus = items.every(x=>x.g.status===g.status);
         const st = STATUSES.find(s=>s.v===g.status);
-        const statusCell = sameStatus ? `<span class="badge ${st?st.cls:""}">${st?st.label:g.status}</span>${items.length>1?` <span class="sub">(${items.length} ثياب)</span>`:""}` : `<span class="sub">${items.length} ثياب بحالات مختلفة</span>`;
+        const statusCell = sameStatus ? `<span class="badge ${st?st.cls:""}">${st?st.label:g.status}</span>` : `<span class="sub">${items.length} ثياب بحالات مختلفة</span>`;
         const dateCell = inv.expectedDeliveryDate||inv.date;
         html += `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td class="debt-desk">${dateCell}</td><td>${statusCell}</td>${reasonFn?`<td class="debt-desk sub">${reasonFn({inv,g})}</td>`:""}<td class="debt-arrow">›</td></tr>`;
-        html += `<tr class="debt-detail" style="display:none;"><td colspan="${reasonFn?6:5}"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`التاريخ: ${dateCell}`, reasonFn?reasonFn({inv,g}):""])}</div>${withOpenBtn?`<button type="button" class="btn btn-ghost btn-sm open-overdue-btn" data-number="${esc(inv.number)}">فتح</button>`:""}</td></tr>`;
+        html += `<tr class="debt-detail" style="display:none;"><td colspan="${reasonFn?6:5}"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`التاريخ: ${dateCell}`, sameStatus&&items.length>1?`عدد الثياب: ${items.length}`:"", reasonFn?reasonFn({inv,g}):""])}</div>${withOpenBtn?`<button type="button" class="btn btn-ghost btn-sm open-overdue-btn" data-number="${esc(inv.number)}">فتح</button>`:""}</td></tr>`;
       });
       html += `</tbody></table></div>`;
       if(groups.length>15) html += `<p class="sub" style="margin-top:6px;">${showAll ? '' : `+${groups.length-15} فاتورة أكثر — `}<button type="button" class="btn btn-ghost btn-sm" onclick="toggleOverdueAll('${title}')">${showAll ? 'عرض أقل' : 'عرض الكل'}</button></p>`;
