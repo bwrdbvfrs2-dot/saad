@@ -1219,6 +1219,19 @@ async function trySetupFirstAccount(){
   applyRolePermissions(); resetForm(); resetSaleForm(); renderAll();
   showToast("تم إعداد الحساب بنجاح — أهلاً بك");
 }
+// after «خروج» the shop's records must not stay in this page's memory: keep the settings (shop name, look),
+// empty every list and record, and drop the caches. The next sign-in loads the shop data again from the server.
+function wipeInMemoryShopData(){
+  if(state && typeof state==="object"){
+    Object.keys(state).forEach(k=>{
+      if(k==="settings") return;
+      if(Array.isArray(state[k])) state[k].length = 0;
+      else if(state[k] && typeof state[k]==="object") state[k] = {};
+    });
+  }
+  [catalogSaved, shardSaved, archiveSaved].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));
+  archiveIndex = {}; notifArchiveIndex = {};
+}
 async function logout(){
   // an admin-approved opening-balance edit is only good for the session it was granted in —
   // expire any of this user's unused approvals now so logging back in doesn't silently re-grant them
@@ -1230,6 +1243,7 @@ async function logout(){
   currentUser=null; sensitiveUnlocked=false; $("loginUser").value=""; $("loginPass").value=""; $("loginErr").textContent="";
   $("app").classList.add("hidden"); $("loginScreen").classList.remove("hidden");
   stopListeningToState(); stopListeningToCatalog();
+  wipeInMemoryShopData();
   try{ await fbAuth.signOut(); }catch(e){ console.error("sign-out failed", e); }
 }
 function applyRolePermissions(){
