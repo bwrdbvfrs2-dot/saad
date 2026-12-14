@@ -793,3 +793,16 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 /* items list: the column headers are bold like the header of the other lists; the available quantity stays on one line */
 .ic-table thead th{font-weight:700;font-size:13px;}
 .ic-table td.ic-avail{white-space:nowrap;}
+/* legacy stock list: name, count, status and the arrow on the phone; the badge never wraps */
+.leg-table .badge{white-space:nowrap;}
+@media (max-width:600px){
+  .leg-table{table-layout:fixed;width:100%;min-width:0;}
+  .leg-table th,.leg-table td{white-space:normal;}
+  .leg-table th:nth-child(1),.leg-table td:nth-child(1){width:42%;}
+  .leg-table th:nth-child(4),.leg-table td:nth-child(4){width:20%;}
+  .leg-table th:nth-child(6),.leg-table td:nth-child(6){width:28%;}
+  .leg-table th:last-child,.leg-table td:last-child{width:10%;text-align:end;}
+  .leg-table td.amt-cell{white-space:nowrap;}
+}
+/* legacy list on the computer: a delivered item with no notes has nothing under it, so no arrow and no empty row */
+@media (min-width:601px){ .leg-table tr.leg-empty-desk{cursor:default;} .leg-table tr.leg-empty-desk:hover td{background:none;} .leg-table tr.leg-empty-desk .debt-arrow{visibility:hidden;} .leg-table tr.debt-detail.leg-empty-desk{display:none !important;} }

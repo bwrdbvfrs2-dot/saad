@@ -848,15 +848,25 @@ async function confirmLegacyDeliver(){
   showToast(item.status==="تم التسليم" ? "تم تسليم كامل القطع" : `تم تسليم ${qty} — متبقي ${item.count-item.deliveredCount}`);
 }
 function renderLegacyItems(){
-  const pending = state.legacyItems.filter(x=>x.status!=="تم التسليم");
   const tbody=$("legacyBody");
+  // amounts as "1,250 ريال"
+  const money = v => Number(v||0).toLocaleString("en-US",{maximumFractionDigits:2}) + " ريال";
+  // one line per item (name, count, status, arrow); the mobile, description and remaining amount show under it on the phone,
+  // the notes show on both screens, and the delivery button shows under a line that is not delivered yet
   tbody.innerHTML = state.legacyItems.slice().reverse().map(x=>{
-    const remainingCount = x.count - (x.deliveredCount||0);
-    return `<tr>
-    <td>${esc(x.name)}</td><td>${esc(x.mobile)}</td><td>${esc(x.desc)}</td><td>${x.deliveredCount||0} / ${x.count}</td><td>${x.remaining?fmtSar(x.remaining)+" ﷼":"—"}</td>
-    <td><span class="badge ${x.status==="تم التسليم"?"b-done":"b-new"}">${x.status}</span></td>
-    <td>${x.status!=="تم التسليم"?`<button class="btn btn-ghost btn-sm" onclick="openLegacyDeliverModal('${x.id}')">تسليم</button>`:""}</td>
-  </tr>`;}).join("");
+    const done = x.status==="تم التسليم";
+    const hasNotes = !!(x.notes && String(x.notes).trim());
+    // a delivered item with no notes has nothing to open on the computer: no arrow and no empty space
+    const emptyOnDesk = done && !hasNotes;
+    const remainingTxt = x.remaining ? money(x.remaining) : "—";
+    const phoneFacts = `<div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">الجوال: ${esc(x.mobile)} · الوصف: ${esc(x.desc)} · متبقٍ: ${remainingTxt}</div>`;
+    const notesLine = hasNotes ? `<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">ملاحظات: ${esc(x.notes)}</div>` : "";
+    const btn = !done ? `<button class="btn btn-ghost btn-sm" onclick="openLegacyDeliverModal('${x.id}')">تسليم</button>` : "";
+    return `<tr class="debt-line${emptyOnDesk?" leg-empty-desk":""}" onclick="toggleDebtRow(this)">
+    <td>${esc(x.name)}</td><td class="debt-desk">${esc(x.mobile)}</td><td class="debt-desk">${esc(x.desc)}</td><td>${x.deliveredCount||0} / ${x.count}</td><td class="debt-desk amt-cell">${remainingTxt}</td>
+    <td><span class="badge ${done?"b-done":"b-new"}">${x.status}</span></td><td class="debt-arrow">›</td>
+  </tr>
+  <tr class="debt-detail${emptyOnDesk?" leg-empty-desk":""}" style="display:none;"><td colspan="7">${phoneFacts}${notesLine}${btn}</td></tr>`;}).join("");
   $("legacyEmptyState").style.display = state.legacyItems.length?"none":"block";
 }
 function typeLabel(t){ return t==="cash"?"كاش":"شبكة"; }
