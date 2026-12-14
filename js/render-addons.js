@@ -859,7 +859,7 @@ function renderLegacyItems(){
     // a delivered item with no notes has nothing to open on the computer: no arrow and no empty space
     const emptyOnDesk = done && !hasNotes;
     const remainingTxt = x.remaining ? money(x.remaining) : "—";
-    const phoneFacts = `<div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">الجوال: ${esc(x.mobile)} · الوصف: ${esc(x.desc)} · متبقٍ: ${remainingTxt}</div>`;
+    const phoneFacts = `<div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`الجوال: ${esc(x.mobile)}`, `الوصف: ${esc(x.desc)}`, `متبقٍ: ${remainingTxt}`])}</div>`;
     const notesLine = hasNotes ? `<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">ملاحظات: ${esc(x.notes)}</div>` : "";
     const btn = !done ? `<button class="btn btn-ghost btn-sm" onclick="openLegacyDeliverModal('${x.id}')">تسليم</button>` : "";
     return `<tr class="debt-line${emptyOnDesk?" leg-empty-desk":""}" onclick="toggleDebtRow(this)">

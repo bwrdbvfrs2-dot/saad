@@ -755,7 +755,7 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
   .dist-table th:nth-child(2),.dist-table td:nth-child(2){width:30%;}
   .dist-table th:nth-child(4),.dist-table td:nth-child(4){width:32%;}
   .dist-table th:last-child,.dist-table td:last-child{width:14%;text-align:end;}
-  .dist-table .badge{white-space:normal;}
+  .dist-table .badge{white-space:nowrap;}
 }
 
 /* expenses list: number, category, amount and the arrow on the phone */
@@ -817,3 +817,22 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
   .pur-table th:last-child,.pur-table td:last-child{width:10%;text-align:end;}
 }
 @media (min-width:601px){ .pur-table tr.debt-detail > td{padding:8px 10px;} }
+/* purchase returns list: date, supplier, value and arrow on the phone; the item, quantity and invoice numbers open under the line.
+   On the computer the arrow and the empty detail are hidden when there is nothing to open. */
+@media (max-width:600px){
+  .pret-table{table-layout:fixed;width:100%;min-width:0;}
+  .pret-table th,.pret-table td{white-space:normal;}
+  .pret-table th{white-space:nowrap;}
+  .pret-table th:nth-child(1),.pret-table td:nth-child(1){width:31%;white-space:nowrap;}
+  .pret-table th:nth-child(2),.pret-table td:nth-child(2){width:35%;}
+  .pret-table th:nth-child(5),.pret-table td:nth-child(5){width:24%;}
+  .pret-table th:last-child,.pret-table td:last-child{width:10%;text-align:end;}
+}
+@media (min-width:601px){
+  .pret-table tr.pret-line .debt-arrow{visibility:hidden;}
+  .pret-table tr.pret-line{cursor:default;}
+  .pret-table tr.pret-line:hover td{background:none;}
+  .pret-table tr.debt-detail.pret-desk-none{display:none !important;}
+}
+/* details: one fact per line, wrapping inside the row (no clipping on the phone) */
+.fact-line{white-space:normal;overflow-wrap:anywhere;line-height:1.7;}

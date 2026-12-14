@@ -1078,8 +1078,8 @@ function renderPurchases(){
     const statusTxt = p.payStatus==="paid" ? "مدفوعة" : "آجلة";
     const buttons = `<button class="icon-btn" onclick="printPurchaseInvoice('${p.id}')" title="طباعة"><i data-lucide="printer"></i></button>${img?`<button class="icon-btn" onclick="previewPurchaseImage('${img.id}')" title="معاينة صورة فاتورة المورد"><i data-lucide="eye"></i></button>`:""}${isAdmin?`<button class="icon-btn" onclick="startEditPurchase('${esc(String(p.invoiceNo))}')" title="${locked?esc(locked):"تعديل الفاتورة"}"${locked?' style="opacity:.4;"':""}><i data-lucide="pencil"></i></button>`:""}`;
     return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${p.invoiceNo||"—"}${p.editedAt?`<br><span class="sub" style="font-size:10.5px;">معدّلة ${esc(p.editedAt)}</span>`:""}</td><td class="debt-desk">${esc(p.supplierInvoiceNo||"—")}</td><td class="debt-desk">${p.date}</td><td>${sup?esc(sup.name):"—"}</td>
-      <td class="debt-desk">${lines.length>1?`<b>${lines.length} أصناف:</b> `:""}${names.join("، ")}</td><td class="debt-desk">${qtyTxt}</td><td class="amt-cell">${total.toFixed(0)} ﷼</td><td class="debt-desk">${statusTxt}</td><td class="debt-arrow">›</td></tr>
-      <tr class="debt-detail" style="display:none;"><td colspan="9"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">رقم فاتورة المورد: ${esc(p.supplierInvoiceNo||"—")} · التاريخ: ${p.date} · الأصناف: ${names.join("، ")} · الكمية: ${qtyTxt} · الحالة: ${statusTxt}</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${buttons}</div></td></tr>`;
+      <td class="debt-desk">${lines.length>1?`<b>${lines.length} أصناف:</b> `:""}${names.join("، ")}</td><td class="debt-desk">${qtyTxt}</td><td class="amt-cell">${fmtSar(total)} ﷼</td><td class="debt-desk">${statusTxt}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail" style="display:none;"><td colspan="9"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`رقم فاتورة المورد: ${esc(p.supplierInvoiceNo||"—")}`, `التاريخ: ${p.date}`, `الأصناف: ${names.join("، ")}`, `الكمية: ${qtyTxt}`, `الحالة: ${statusTxt}`])}</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${buttons}</div></td></tr>`;
   }).join("") : `<tr><td colspan="9">${emptyStateHtml("shopping-cart","ما فيه مشتريات مسجّلة بعد.")}</td></tr>`;
   refreshLucideIcons();
 }
@@ -1521,11 +1521,16 @@ function renderReturns(){
     const sup = state.suppliers.find(s=>s.id===r.supplierId);
     return (sup&&sup.name.toLowerCase().includes(q)) || (r.purchaseInvoiceNo&&String(r.purchaseInvoiceNo).includes(q)) || (r.supplierInvoiceNo&&r.supplierInvoiceNo.toLowerCase().includes(q));
   });
+  // one line per return (date, supplier, value, arrow); the item, quantity and invoice numbers open under the line on the phone
   tbody.innerHTML = rows.length ? rows.map(r=>{
     const card = findItemCard(r.itemCardId);
     const sup = state.suppliers.find(s=>s.id===r.supplierId);
-    return `<tr><td>${r.date}</td><td>${sup?esc(sup.name):"—"}</td><td>${card?esc(card.name):"—"}</td><td>${r.quantity}</td><td>${r.value.toFixed(0)} ﷼</td><td>${r.purchaseInvoiceNo||"—"}</td><td>${esc(r.supplierInvoiceNo||"—")}</td></tr>`;
-  }).join("") : `<tr><td colspan="7" class="sub" style="text-align:center;padding:16px;">ما فيه مرتجعات مطابقة.</td></tr>`;
+    const supName = sup ? esc(sup.name) : "—";
+    const cardName = card ? esc(card.name) : "—";
+    const facts = factStack([`الصنف: ${cardName}`, `الكمية: ${r.quantity}`, `رقم فاتورتي: ${r.purchaseInvoiceNo||"—"}`, `رقم فاتورة المورد: ${esc(r.supplierInvoiceNo||"—")}`]);
+    return `<tr class="debt-line pret-line" onclick="toggleDebtRow(this)"><td>${r.date}</td><td>${supName}</td><td class="debt-desk">${cardName}</td><td class="debt-desk">${r.quantity}</td><td class="amt-cell">${fmtSar(r.value)} ﷼</td><td class="debt-desk">${r.purchaseInvoiceNo||"—"}</td><td class="debt-desk">${esc(r.supplierInvoiceNo||"—")}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail pret-desk-none" style="display:none;"><td colspan="8"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${facts}</div></td></tr>`;
+  }).join("") : `<tr><td colspan="8" class="sub" style="text-align:center;padding:16px;">ما فيه مرتجعات مطابقة.</td></tr>`;
 }
 // ---------------- sales invoices (ready-made products) ----------------
 function renderSaleLine(prefill=null){
@@ -2350,7 +2355,7 @@ function renderBalancesTab(){
     const paidTo = esc([e.paidTo, e.storeName].filter(Boolean).join(" — ")||"—");
     const del = canDeleteExpense(e) ? `<button class="icon-btn" title="حذف المصروف (مسجّل بالخطأ)" aria-label="حذف المصروف" onclick="deleteExpense('${e.id}')"><i data-lucide="trash-2"></i></button>` : "";
     return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${e.voucherNo?`صرف ${e.voucherNo}`:"—"}</td><td class="debt-desk">${e.date}</td><td>${cat?esc(cat.label):"—"}</td><td class="debt-desk">${esc(e.subItemLabel||"—")}</td><td class="amt-cell">${e.amount.toFixed(0)} ﷼</td><td class="debt-desk">${paidTo}</td><td class="debt-desk">${esc(e.notes||"—")}</td><td class="debt-desk">${box?esc(box.name):"—"}</td><td class="debt-arrow">›</td></tr>`
-      + `<tr class="debt-detail" style="display:none;"><td colspan="9"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">التاريخ: ${e.date} · البند: ${esc(e.subItemLabel||"—")} · دفع لمن: ${paidTo} · البيان: ${esc(e.notes||"—")} · مصدر الدفع: ${box?esc(box.name):"—"}</div><div style="display:flex;gap:6px;flex-wrap:wrap;">${del}</div></td></tr>`;
+      + `<tr class="debt-detail" style="display:none;"><td colspan="9"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`التاريخ: ${e.date}`, `البند: ${esc(e.subItemLabel||"—")}`, `دفع لمن: ${paidTo}`, `البيان: ${esc(e.notes||"—")}`, `مصدر الدفع: ${box?esc(box.name):"—"}`])}</div><div style="display:flex;gap:6px;flex-wrap:wrap;">${del}</div></td></tr>`;
   }).join("") : `<tr><td colspan="9">${emptyStateHtml("receipt","ما فيه مصروفات مسجّلة بعد.")}</td></tr>`;
   // deleted expenses: the manager and the accountant see all of them, anyone else the ones they deleted
   const delEl = $("deletedExpensesView");
@@ -2362,7 +2367,7 @@ function renderBalancesTab(){
         const when = d.deletedAt ? new Date(d.deletedAt).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh",dateStyle:"short",timeStyle:"short"}) : "—";
         const refund = box ? `رجع لـ${esc(box.name)}` : "";
         return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${d.voucherNo?`صرف ${d.voucherNo}`:"—"}</td><td class="debt-desk">${esc(d.date||"—")}</td><td>${cat?esc(cat.label):"—"}${d.subItemLabel?` / ${esc(d.subItemLabel)}`:""}</td><td class="amt-cell">${fmtSar(d.amount||0)} ﷼</td><td class="debt-desk">${esc(d.paidTo||"—")}</td><td class="debt-desk">${esc(d.recordedBy||"—")}</td><td class="debt-desk">${esc(d.deletedBy||"—")}</td><td class="debt-desk" style="white-space:nowrap;">${when}</td><td class="debt-desk">${esc(d.deleteReason||"—")}</td><td class="debt-arrow">›</td></tr>`
-          + `<tr class="debt-detail" style="display:none;"><td colspan="10"><div style="font-size:12px;color:var(--muted);margin-bottom:6px;">تاريخ المصروف: ${esc(d.date||"—")} · دفع لمن: ${esc(d.paidTo||"—")} · سجّله: ${esc(d.recordedBy||"—")} · حذفه: ${esc(d.deletedBy||"—")} · وقت الحذف: ${when} · السبب: ${esc(d.deleteReason||"—")}${refund?` · ${refund}`:""}</div></td></tr>`; }).join("")
+          + `<tr class="debt-detail" style="display:none;"><td colspan="10"><div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`تاريخ المصروف: ${esc(d.date||"—")}`, `دفع لمن: ${esc(d.paidTo||"—")}`, `سجّله: ${esc(d.recordedBy||"—")}`, `حذفه: ${esc(d.deletedBy||"—")}`, `وقت الحذف: ${when}`, `السبب: ${esc(d.deleteReason||"—")}`, refund])}</div></td></tr>`; }).join("")
     }</tbody></table></div>` : `<p class="sub">ما فيه مصروفات محذوفة.</p>`;
   }
   refreshLucideIcons();
