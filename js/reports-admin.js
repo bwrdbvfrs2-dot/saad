@@ -408,7 +408,7 @@ function linifyTable(table){
     const foot = [];
     if(tf){ let col=0; [...tf.children].forEach(td=>{ const span=parseInt(td.getAttribute("colspan")||"1",10); foot.push({col, html: td.innerHTML.trim(), cls: td.className}); col+=span; }); }
     const footAt = i => { const f = foot.find(x=>x.col===i); return f && f.html && f.html.replace(/<[^>]*>/g,"").trim() ? f : null; };
-    const amtRe = /الإجمالي|المبلغ|الصافي|كاش|شبكة|خصم|المتبقي|المسترد|سعر الثوب|السعر/;
+    const amtRe = /الإجمالي|المبلغ|الصافي|كاش|شبكة|خصم|المتبقي|المسترد|سعر الثوب|السعر|الأجرة/;
     const withTotal = [...Array(n).keys()].filter(i=> i>1 && footAt(i));
     let amt = withTotal.find(i=> amtRe.test(heads[i]));
     if(amt===undefined) amt = withTotal[0];
@@ -986,7 +986,13 @@ function showNoFabricWageReport(){
   rows.forEach(({inv,g})=> html+=`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${esc(inv.customerMobile||"—")}</td><td>${esc(g.tailor||"—")}</td><td>${fmtSar(garmentNetSalePrice(g, inv))} ﷼</td><td>${STATUSES.find(s=>s.v===g.status)?.label||g.status}</td><td>${monthDisplay(inv.originMonth)}</td></tr>`);
   if(!rows.length) html+=`<tr><td colspan="7" style="text-align:center;">لا يوجد</td></tr>`;
   html += `</tbody></table>`;
-  $("noFabricWageView").innerHTML = html + `<button class="btn btn-ghost btn-sm" id="printNoFabricWageBtn" style="margin-top:10px;">طباعة التقرير</button>`;
+  // the screen: the title and totals on the page, the table in its own card with one line per thobe; the print keeps the full table
+  const periodText = periodLabel("noFabricWage");
+  let screenOut = html.split(periodText).join(`<span style="white-space:nowrap;">${periodText}</span>`);
+  screenOut = screenOut.replace(/<h2>/, '<h2 style="display:block;font-size:15px;line-height:1.6;">').replace(/<table[\s\S]*?<\/table>/, t=>`<div class="table-wrap">${t}</div>`);
+  $("noFabricWageView").innerHTML = screenOut + `<button class="btn btn-ghost btn-sm" id="printNoFabricWageBtn" style="margin-top:10px;">طباعة التقرير</button>`;
+  linifyTable($("noFabricWageView").querySelector("table"));
+  refreshLucideIcons();
   $("printNoFabricWageBtn").addEventListener("click", ()=>{ printHtml(html); });
 }
 // every money-out that counts as an expense, as {cat, sub, amount, date}: recorded expenses, plus (optional)
