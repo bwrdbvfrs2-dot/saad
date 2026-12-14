@@ -29,6 +29,32 @@ function garmentRevenueEvents(g, inv, shareOverride){
 function garmentRevenueForMonth(g, inv, monthLabel){
   return garmentRevenueEvents(g, inv).filter(e=>e.month===monthLabel).reduce((a,e)=>a+e.amount,0);
 }
+// VAT basis: a registered shop's collected money (cash + network) includes VAT, so it is taken out;
+// the invoiced total is taken out only when the prices were entered with VAT included
+function vatFactor(){ return state.settings.vatEnabled && (state.settings.vatRate||0)>0 ? 1+state.settings.vatRate/100 : 1; }
+function netCollected(amount){ return amount / vatFactor(); }
+function netInvoiced(amount){ return state.settings.pricesIncludeVat!==false ? amount / vatFactor() : amount; }
+// what happens to a deposit collected on a garment that gets cancelled. Each rule is a named option, so a shop can
+// pick its own later (setting: state.settings.cancelDepositRule). Default: refund if the garment was not cut yet.
+const CANCEL_DEPOSIT_RULES = {
+  refund_if_not_cut: g => !(g.cutDate && g.cutDate <= (g.cancelledDate || "9999-12-31")),
+  always_refund: ()=> true,
+  never_refund: ()=> false
+};
+function cancelledDepositRefunded(g){
+  const rule = CANCEL_DEPOSIT_RULES[state.settings.cancelDepositRule] || CANCEL_DEPOSIT_RULES.refund_if_not_cut;
+  return rule(g);
+}
+// one line per reason the profit went down this month (used on the closing screen and in the monthly report)
+function profitReasonText(r){
+  const v = Math.round(r.amount*100)/100;
+  return `انخفض الربح ${v} ريال بسبب ${r.text}`;
+}
+// collected profit basis: the money that came in during the month (cash + network), whatever stage the garment is in
+function garmentCollectedForMonth(g, inv, monthLabel, shareOverride){
+  const share = shareOverride!==undefined ? shareOverride : garmentPriceShare(g, inv);
+  return (inv.payments||[]).filter(p=>(p.date||"").slice(0,7)===monthLabel).reduce((a,p)=>a+((p.cash||0)+(p.network||0))*share,0);
+}
 function garmentPendingCustody(g, inv){
   // amount collected so far but NOT yet recognized as revenue (still جديد, not cut)
   if(g.cutDate) return 0;
@@ -402,24 +428,29 @@ function allCardPayments(){
 function networkFeesForMonth(monthLabel){
   return allCardPayments().filter(p=>(p.date||"").slice(0,7)===monthLabel).reduce((a,p)=>a+networkFeeOf(p),0);
 }
-function computeMonthlyFinancials(monthLabel){
+function computeMonthlyFinancials(monthLabel, opts={}){
   let revenue=0, cost=0, garmentsCut=0;
+  const profitReasons=[]; let cancelReversalOld=0;
   state.invoices.forEach(inv=>{
     inv.garments.forEach(g=>{
       if(g.status==="ملغي"){
         // clean reversal if never cut; permanent fabric+fixed-share loss if it WAS cut before cancellation
         if(g.cutDate && g.cutDate.slice(0,7)===monthLabel) cost += garmentFabricCost(g) + currentFixedShare(0, monthLabel);
-        if(g.cancelledDate && g.cancelledDate.slice(0,7)===monthLabel && g.cutDate){
+        if(g.cancelledDate && g.cancelledDate.slice(0,7)===monthLabel && cancelledDepositRefunded(g)){
           // revenue that had been recognized in EARLIER months is reversed as a return/loss THIS month
           // (a cancelled garment is skipped entirely in its own and later months, so anything dated
           // from this month on was never counted and must not be taken off again)
-          const alreadyRecognized = garmentRevenueEvents(g, inv, garmentShareAtCancellation(g, inv))
-            .filter(e=>e.month < monthLabel).reduce((a,e)=>a+e.amount,0);
-          revenue -= alreadyRecognized;
+          const alreadyRecognized = (inv.payments||[]).filter(p=>(p.date||"").slice(0,7) < monthLabel)
+            .reduce((a,p)=>a+((p.cash||0)+(p.network||0))*garmentShareAtCancellation(g, inv), 0);
+          revenue -= netCollected(alreadyRecognized);
+          if(alreadyRecognized){
+            profitReasons.push({amount:netCollected(alreadyRecognized), text:`ترجيع عربون فاتورة رقم ${inv.number}`});
+            if(inv.originMonth!==monthLabel) cancelReversalOld += netCollected(alreadyRecognized);
+          }
         }
         return;
       }
-      revenue += garmentRevenueForMonth(g, inv, monthLabel);
+      revenue += netCollected(garmentCollectedForMonth(g, inv, monthLabel));
       cost += garmentCostForMonth(g, inv, monthLabel);
       if(g.cutDate && g.cutDate.slice(0,7)===monthLabel) garmentsCut++;
     });
@@ -440,7 +471,47 @@ function computeMonthlyFinancials(monthLabel){
   if(garmentsCutInMonth(monthLabel)===0) cost += Math.max(0, rawFixed - salesProfit);
   const excessSalesProfit = Math.max(0, salesProfit - rawFixed); // ready-made sales profit beyond what's needed to fully cover fixed costs adds straight to net profit
   cost -= excessSalesProfit;
-  return {revenue, cost, profit:revenue-cost, garmentsCut, generalExpenses, operationalLosses, giftsCost, networkFees, salesProfit, excessSalesProfit, repairsRevenue:repairs.revenue, repairsCount:repairs.count};
+  // dashboard only: the open current month shows fixed costs pro rata to the days gone so far (an estimate);
+  // closing always uses the full month
+  // the ready-made sales profit is real money, so it is not prorated: only the fixed costs are
+  let estimate = false, estimateFactor = 1;
+  if(opts && opts.estimateToday && monthLabel===todayStr().slice(0,7) && !isMonthClosed(monthLabel)){
+    const [yy,mm] = monthLabel.split("-").map(Number); const dim = new Date(yy,mm,0).getDate();
+    const elapsed = Math.min(dim, serverDate().getDate());
+    estimateFactor = elapsed/dim;
+    cost += Math.max(0, rawFixed*estimateFactor - salesProfit) - Math.max(0, rawFixed - salesProfit);
+    estimate = true;
+  }
+  // returns are taken from the month they are recorded in (refund money leaves that month)
+  const returnsThisMonth = (state.invoiceReturns||[]).filter(r=>(r.date||"").slice(0,7)===monthLabel);
+  returnsThisMonth.forEach(r=>{
+    revenue -= netCollected(r.refundAmount||0);
+    if(r.refundAmount) profitReasons.push({amount:netCollected(r.refundAmount), text:`مرتجع فاتورة رقم ${r.invoiceNumber||""}`});
+  });
+  // invoiced basis: this month's invoices at their totals, minus discounts, minus their returns recorded this month
+  let invoicedRevenue = 0;
+  state.invoices.filter(i=>i.originMonth===monthLabel).forEach(inv=>{
+    invoicedRevenue += netInvoiced(invoiceSaleTotal(inv) - invoiceDiscountTotal(inv));
+  });
+  returnsThisMonth.forEach(r=>{
+    const inv = state.invoices.find(i=>i.id===r.invoiceId);
+    if(inv && inv.originMonth===monthLabel) invoicedRevenue -= netCollected(r.refundAmount||0);
+  });
+  const profit = revenue - cost;
+  const profitInvoiced = invoicedRevenue - cost;
+  // check: the gap between the two profits = what is still owed on this month's invoices,
+  // minus what was collected from older invoices this month, plus refunds of older invoices this month
+  // both sides on the same basis: invoice total (after discounts) minus what was collected on it, each net of VAT
+  const remainingThisMonth = state.invoices.filter(i=>i.originMonth===monthLabel).reduce((a,inv)=>
+    a + netInvoiced(invoiceSaleTotal(inv) - invoiceDiscountTotal(inv)) - netCollected(invoicePaid(inv)), 0);
+  const collectedFromOlder = state.invoices.filter(i=>i.originMonth!==monthLabel).reduce((a,inv)=>
+    a + (inv.payments||[]).filter(p=>(p.date||"").slice(0,7)===monthLabel).reduce((s,p)=>s+netCollected((p.cash||0)+(p.network||0)),0), 0);
+  const refundsOfOlder = returnsThisMonth.filter(r=>{ const inv=state.invoices.find(i=>i.id===r.invoiceId); return inv && inv.originMonth!==monthLabel; })
+    .reduce((a,r)=>a+netCollected(r.refundAmount||0),0);
+  const profitGapExpected = remainingThisMonth - collectedFromOlder + refundsOfOlder + cancelReversalOld;
+  const profitGapActual = profitInvoiced - profit; // invoiced is the larger one: the gap is what is still owed
+  return {estimate, estimateFactor, revenue, invoicedRevenue, cost, profit, profitInvoiced, profitReasons, profitGapExpected, profitGapActual, profitCheckOk: Math.abs(profitGapActual-profitGapExpected)<1,
+    garmentsCut, generalExpenses, operationalLosses, giftsCost, networkFees, salesProfit, excessSalesProfit, repairsRevenue:repairs.revenue, repairsCount:repairs.count};
 }
 function totalPendingCustody(){
   let total = 0;
@@ -534,16 +605,17 @@ function computeIssuedInvoicesStats(monthLabel){
   // remaining = what customers still actually owe, invoice by invoice (discounts and returns included):
   // it was total − paid, so a returned invoice's payment (its total drops to 0) and every discount
   // made the month's remaining look smaller than the real debt
-  let total=0, paid=0, remaining=0;
+  let total=0, paid=0, remaining=0, discount=0;
   state.invoices.filter(i=>i.originMonth===monthLabel).forEach(inv=>{
     total += invoiceSaleTotal(inv);
+    discount += invoiceDiscountTotal(inv);
     paid += invoicePaid(inv) - invoiceRefunded(inv);
     remaining += Math.max(0, invoiceRemaining(inv));
   });
-  return {total, paid, remaining};
+  return {total, paid, remaining, discount};
 }
 // where a month's cost figure comes from, item by item — the same pieces computeMonthlyFinancials adds up
-function monthlyCostBreakdown(monthLabel){
+function monthlyCostBreakdown(monthLabel, opts={}){
   const m = monthLabel;
   const inM = d=> !!d && d.slice(0,7)===m;
   let fabric=0, fabricN=0, wages=0, wagesN=0, cancelledLoss=0;
@@ -552,14 +624,15 @@ function monthlyCostBreakdown(monthLabel){
     if(inM(g.cutDate)){ fabric += garmentFabricCost(g); fabricN++; }
     if(inM(g.tailorCompletedDate)){ wages += tailorWageFor(g) + (state.settings.padding||0) + (g.hasEmbroidery?(state.settings.embroideryWage||0):0) + garmentAddonsCost(g); wagesN++; }
   }));
-  const fixedItems = (state.settings.fixedItems||[]).filter(i=>(parseFloat(i.amount)||0)>0).map(i=>({label:i.label||i.name||"بند ثابت", amount:parseFloat(i.amount)||0}));
-  const salaries = state.users.filter(u=>u.role!=="خياط" && (u.baseSalary||0)>0).map(u=>({label:`راتب ${u.username} (${u.role})`, amount:u.baseSalary}));
-  const fin = computeMonthlyFinancials(m);
+  const fin = computeMonthlyFinancials(m, opts);
+  const fx = fin.estimate ? fin.estimateFactor : 1; // fixed lines pro rata while the month is open
+  const fixedItems = (state.settings.fixedItems||[]).filter(i=>(parseFloat(i.amount)||0)>0).map(i=>({label:(i.label||i.name||"بند ثابت")+(fin.estimate?" — تقديري حتى اليوم":""), amount:(parseFloat(i.amount)||0)*fx}));
+  const salaries = state.users.filter(u=>u.role!=="خياط" && (u.baseSalary||0)>0).map(u=>({label:`راتب ${u.username} (${u.role})`+(fin.estimate?" — تقديري حتى اليوم":""), amount:u.baseSalary*fx}));
   const repairs = typeof repairsFinancialsForMonth==="function" ? repairsFinancialsForMonth(m) : {cost:0, count:0};
   const lines = [
     ...fixedItems.map(x=>({...x, group:"ثابت"})),
     ...salaries.map(x=>({...x, group:"ثابت"})),
-    {label:"ربح مبيعات الجاهز (يغطي من التكاليف الثابتة)", amount:-(fin.salesProfit||0)},
+    {label:"ربح مبيعات الجاهز (دخل، يخفّض التكاليف الثابتة)", amount:-(fin.salesProfit||0), income:true},
     {label:`قماش الثياب اللي انقصّت هذا الشهر (${fabricN} ثوب)`, amount:fabric},
     {label:`أجور التفصيل والحشوة والتطريز والإضافات (${wagesN} ثوب)`, amount:wages},
     {label:"قماش ثياب انقصّت وانلغت", amount:cancelledLoss},
@@ -574,9 +647,9 @@ function monthlyCostBreakdown(monthLabel){
   return {lines, total:fin.cost};
 }
 function renderCostBreakdownCard(){
-  const b = monthlyCostBreakdown(state.settings.currentMonth);
+  const b = monthlyCostBreakdown(state.settings.currentMonth, {estimateToday:true});
   return `<div class="stat-card cost" style="grid-column:1/-1;"><div class="lbl">من وين جا إجمالي التكاليف (الشهر الحالي)</div>
-    <table style="width:100%;margin-top:6px;font-size:13px;"><tbody>${b.lines.map(x=>`<tr><td>${esc(x.label)}${x.group==="ثابت"?` <span class="sub" style="font-size:11px;">— تكلفة ثابتة شهرية</span>`:""}</td><td style="text-align:left;white-space:nowrap;">${fmtSar(x.amount)} ﷼</td></tr>`).join("") || `<tr><td>ما فيه تكاليف</td><td></td></tr>`}</tbody>
+    <table style="width:100%;margin-top:6px;font-size:13px;"><tbody>${b.lines.map(x=>`<tr><td>${esc(x.label)}${x.group==="ثابت"?` <span class="sub" style="font-size:11px;">— تكلفة ثابتة شهرية</span>`:""}</td><td style="text-align:left;white-space:nowrap;${x.income?'color:var(--profit);font-weight:700;':''}">${x.income?"+":""}${fmtSar(x.income?-x.amount:x.amount)} ﷼</td></tr>`).join("") || `<tr><td>ما فيه تكاليف</td><td></td></tr>`}</tbody>
     <tfoot><tr style="font-weight:700;"><td>الإجمالي</td><td style="text-align:left;white-space:nowrap;">${fmtSar(b.total)} ﷼</td></tr></tfoot></table>
     <p class="sub" style="margin:6px 0 0;font-size:11.5px;">التكاليف الثابتة (البنود الثابتة من الإعدادات + الراتب الأساسي لكل مستخدم غير خياط) تنحسب على الشهر كامل من أوله. الرواتب تتعدل من إعدادات المستخدمين، والبنود الثابتة من الإعدادات المالية.</p></div>`;
 }
@@ -614,8 +687,8 @@ function renderSensitiveBalanceCards(){
     <div class="stat-card cost"${click("owedByShop")}><div class="lbl">الديون اللي على المحل</div><div class="val">${fmtSar(b.owedByShop)} ﷼</div>
       ${line("للموردين", b.suppliers)}${line("للدائنين", b.creditors)}${hint}</div>
     <div class="stat-card sales"${click("owedToShop")}><div class="lbl">الديون اللي للمحل (على المستفيدين)</div><div class="val">${fmtSar(b.owedToShop)} ﷼</div>
-      ${line("فواتير مسلّمة وما تسددت", b.customers)}${line("ثياب مسلّمة بالآجل", b.credit)}${line("ديون سابقة (قبل النظام)", b.opening)}
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;">غير داخل فيها: باقي فواتير لسا ما انسلّمت ${fmtSar(b.inProgress)} ﷼</div>${hint}</div>
+      ${line("مسلّم وما تسدد — داخل", b.customers+b.credit)}${line("ديون سابقة — داخل", b.opening)}${line("تحت التفصيل — مو داخل", b.inProgress)}
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">داخلة: المسلّم وما تسدد + الديون السابقة. مو داخلة: تحت التفصيل. الفرق عن بطاقة المستحق: ${fmtSar(b.opening-b.inProgress)} ﷼</div>${hint}</div>
     <div class="stat-card" style="border-color:var(--gold-soft);cursor:pointer;" onclick="showSensitiveDetail('wages')" title="اضغط عشان تشوف من وين جا الرقم"><div class="lbl">الأجور المستحقة للموظفين</div><div class="val" style="color:var(--gold-soft);">${fmtSar(b.wagesDue)} ﷼</div>
       ${line("من أشهر مقفلة", b.wagesDue)}${line(`متوقعة لـ${monthDisplay(state.settings.currentMonth)}`, b.wagesThisMonth)}
       ${b.wagesAdvanced>0.01?line("سلف زيادة (على الموظفين)", b.wagesAdvanced):""}${hint}</div>
@@ -685,7 +758,7 @@ function showSensitiveDetail(kind){
   el.scrollIntoView({behavior:"smooth", block:"start"});
 }
 function renderSensitiveFinancials(){
-  const monthlyFin = computeMonthlyFinancials(state.settings.currentMonth);
+  const monthlyFin = computeMonthlyFinancials(state.settings.currentMonth, {estimateToday:true});
   const pendingCustody = totalPendingCustody();
   const curInvoicesCount = state.invoices.filter(i=>i.originMonth===state.settings.currentMonth).length;
   const curGarmentsCount = state.invoices.filter(i=>i.originMonth===state.settings.currentMonth).reduce((a,inv)=>a+inv.garments.filter(g=>g.status!=="ملغي").length,0);
@@ -697,13 +770,14 @@ function renderSensitiveFinancials(){
   const remainingToBreakEven = -monthlyFin.profit;
   $("sensitiveStatsGrid").innerHTML = `
     <div class="stat-card sales"><div class="lbl">إجمالي المبيعات المحقّقة (الشهر الحالي)</div><div class="val">${monthlyFin.revenue.toFixed(0)} ﷼</div></div>
-    <div class="stat-card cost"><div class="lbl">إجمالي التكاليف المحقّقة (الشهر الحالي)</div><div class="val">${monthlyFin.cost.toFixed(0)} ﷼</div></div>
+    <div class="stat-card cost"><div class="lbl">إجمالي التكاليف المحقّقة (الشهر الحالي)${monthlyFin.estimate?' — تقديري حتى اليوم':''}</div><div class="val">${monthlyFin.cost.toFixed(0)} ﷼</div></div>
     <div class="stat-card cost"><div class="lbl">منها: مصاريف عامة (غير مرتبطة برصيد إرشادي)</div><div class="val">${monthlyFin.generalExpenses.toFixed(0)} ﷼</div></div>
     <div class="stat-card cost"><div class="lbl">منها: عمولة الشبكة (خصم البنك)</div><div class="val">${(monthlyFin.networkFees||0).toFixed(2)} ﷼</div></div>
-    <div class="stat-card profit"><div class="lbl">صافي الأرباح المحقّقة (الشهر الحالي)</div><div class="val" style="color:${monthlyFin.profit>=0?'var(--profit)':'var(--loss)'}">${monthlyFin.profit.toFixed(0)} ﷼</div></div>
+    <div class="stat-card profit"><div class="lbl">صافي الأرباح المحقّقة (الشهر الحالي)${monthlyFin.estimate?' — تقديري حتى اليوم':''}</div><div class="val" style="color:${monthlyFin.profit>=0?'var(--profit)':'var(--loss)'}">${monthlyFin.profit.toFixed(0)} ﷼</div></div>
+    <div class="stat-card profit"><div class="lbl">ربح الفواتير المفوترة (الشهر الحالي)</div><div class="val">${monthlyFin.profitInvoiced.toFixed(0)} ﷼</div><div class="sub" style="font-size:12px;color:${monthlyFin.profitCheckOk?'var(--profit)':'var(--loss)'};">فحص الفرق بين الربحين: ${monthlyFin.profitCheckOk?'مطابق ✓':`غير مطابق (الفرق ${monthlyFin.profitGapActual.toFixed(0)} والمتوقع ${monthlyFin.profitGapExpected.toFixed(0)})`}</div>${monthlyFin.profitReasons.map(r=>`<p class="sub" style="font-size:12px;margin:2px 0;">${esc(profitReasonText(r))}</p>`).join("")}</div>
     <div class="stat-card count"><div class="lbl">عدد الفواتير (الشهر الحالي)</div><div class="val">${curInvoicesCount} فاتورة / ${curGarmentsCount} ثوب</div></div>
     <div class="stat-card" style="border-color:var(--gold-soft);"><div class="lbl">أمانات معلّقة (عربونات لم تتحرر بعد)</div><div class="val" style="color:var(--gold-soft);">${pendingCustody.toFixed(0)} ﷼</div></div>
-    <div class="stat-card sales"><div class="lbl">إجمالي قيمة الفواتير الصادرة (هذا الشهر)</div><div class="val">${issued.total.toFixed(0)} ﷼</div></div>
+    <div class="stat-card sales"><div class="lbl">إجمالي قيمة الفواتير الصادرة (هذا الشهر)</div><div class="val">${issued.total.toFixed(0)} ﷼</div><div class="sub" style="font-size:12px;">منها خصومات ${issued.discount.toFixed(0)} ﷼، صافي بعد الخصم ${(issued.total-issued.discount).toFixed(0)} ﷼</div></div>
     <div class="stat-card" style="border-color:var(--gold-soft);"><div class="lbl">عربون الفواتير الصادرة (هذا الشهر)</div><div class="val" style="color:var(--gold-soft);">${issued.paid.toFixed(0)} ﷼</div></div>
     <div class="stat-card cost"><div class="lbl">باقي الفواتير الصادرة (هذا الشهر)</div><div class="val">${fmtSar(issued.remaining)} ﷼</div></div>
     <div class="stat-card"><div class="lbl">جاهزة للبيع (لكل الفترات)</div><div class="val" style="font-size:16px;">${rfs.all.length} ثوب<br><span style="font-size:12px;color:var(--muted);">${rfs.allTotal.toFixed(0)} ﷼ مشطوبة</span></div></div>
@@ -721,17 +795,26 @@ function renderStuckInvoicesReportInto(targetId){
   const table = (rows, emptyMsg)=>{
     if(!rows.length) return `<p class="sub">${emptyMsg}</p>`;
     const total = rows.reduce((a,r)=>a+r.remaining,0);
-    return `<div class="table-wrap"><table><thead><tr><th>فاتورة</th><th>المستفيد</th><th>تاريخ الجاهزية</th><th>أيام التعثر</th><th>يتحوّل للبيع بعد</th><th>المتبقي</th><th></th></tr></thead><tbody>
-      ${rows.map(({inv,g,daysOverdue,remaining})=>`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")} ${inv.customerMobile?`<a href="${waLink(inv.customerMobile)}" target="_blank" class="icon-btn" title="فتح واتساب"><i data-lucide="message-circle"></i></a>`:""}</td><td>${g.readyDate}</td><td style="color:var(--loss);font-weight:700;">${daysOverdue} يوم</td><td>${Math.max(0, readyToSaleDays()-daysSinceDate(g.readyDate))} يوم</td><td>${fmtSar(remaining)} ﷼</td><td><button class="btn btn-ghost btn-sm" onclick="switchTab('distribution'); setTimeout(()=>openDistributionInvoiceByNumber('${inv.number.replace(/'/g,"\\'")}'),150);">↩ فتح للتسوية</button></td></tr>`).join("")}
+    return `<div class="table-wrap"><table><thead><tr><th>فاتورة</th><th>المستفيد</th><th>تاريخ الجاهزية</th><th>أيام من الجاهزية</th><th>يتحوّل للبيع بعد</th><th>المتبقي</th><th></th></tr></thead><tbody>
+      ${rows.map(({inv,g,daysOverdue,remaining})=>`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")} ${inv.customerMobile?`<a href="${waLink(inv.customerMobile)}" target="_blank" class="icon-btn" title="فتح واتساب"><i data-lucide="message-circle"></i></a>`:""}</td><td>${g.readyDate}</td><td style="color:var(--loss);font-weight:700;">${daysSinceDate(g.readyDate)} يوم</td><td>${Math.max(0, readyToSaleDays()-daysSinceDate(g.readyDate))} يوم</td><td>${fmtSar(remaining)} ﷼</td><td><button class="btn btn-ghost btn-sm" onclick="switchTab('distribution'); setTimeout(()=>openDistributionInvoiceByNumber('${inv.number.replace(/'/g,"\\'")}'),150);">↩ فتح للتسوية</button></td></tr>`).join("")}
     </tbody></table></div>
     <p style="margin-top:8px;font-weight:700;">إجمالي: ${rows.length} ثوب متعثر — ${total.toFixed(0)} ﷼ متبقي</p>`;
   };
+  // garments that an older close had turned into "معلقة": not counted as ready, listed for review
+  const legacyReview = [];
+  state.invoices.forEach(inv=> inv.garments.forEach(g=>{ if(g.status==="معلقة") legacyReview.push({inv, g}); }));
+  const reviewHtml = legacyReview.length ? `<div style="margin-top:12px;"><h4 style="margin:0 0 8px;font-size:13px;">تحتاج مراجعة (معلّقة من إقفال سابق — مو جاهزة)</h4>
+    <p class="sub" style="margin:0 0 6px;">${legacyReview.length} ثوب</p>
+    <div class="table-wrap"><table><thead><tr><th>فاتورة</th><th>المستفيد</th><th>نوع القماش</th><th>تاريخ الجاهزية</th></tr></thead><tbody>
+    ${legacyReview.map(({inv,g})=>`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${esc(g.fabricType||"—")}</td><td>${esc(g.readyDate||"—")}</td></tr>`).join("")}
+    </tbody></table></div></div>` : "";
   el.innerHTML = `
     <h4 style="margin:0 0 8px;font-size:13px;">لكل الفترات</h4>
     ${table(all, "ما فيه ثياب متعثرة حالياً (7 أيام فأكثر من الجاهزية بدون استلام).")}
     <div class="stitch" style="margin:12px 0;"></div>
     <h4 style="margin:0 0 8px;font-size:13px;">لهذا الشهر</h4>
     ${table(thisMonthRows, "ما فيه ثياب دخلت حالة التعثر هذا الشهر.")}
+    ${reviewHtml}
   `;
   refreshLucideIcons();
 }
@@ -1401,10 +1484,9 @@ async function closeMonthNow(m){
       if(g.status==="ملغي") return;
       garmentCount++;
       if(g.hasEmbroidery){ embroCount++; embroRevenue += (g.embroideryPrice||0); }
-      // only a garment that was READY and not picked up is "معلقة" (stuck) — that's what every screen
-      // reads it as. One still being cut/sewn/checked keeps its real stage so it can carry on normally
-      // (turning it into معلقة froze it: no next step, and it showed as ready when it wasn't)
-      if(g.status==="جاهز") g.status="معلقة";
+      // a READY garment that was not picked up keeps its "جاهز" status across the close: it carries into the next
+      // month and stays in the stuck list until the customer picks it up or the ready-for-sale rule moves it.
+      // (older closings already turned such garments into "معلقة" — those are listed for review, not as ready)
     });
   });
   const pendingCustodyCarried = totalPendingCustody();
@@ -1420,8 +1502,8 @@ async function closeMonthNow(m){
     - state.invoiceReturns.filter(r=>inMonth(r.date)).reduce((a,r)=>a+(r.refundAmount||0),0)
     - (state.salesReturns||[]).filter(r=>inMonth(r.date)).reduce((a,r)=>a+(r.refundAmount||0),0);
   state.closingReports.push({
-    monthLabel:m, closedAt:serverDate().toISOString(), invoicedTotal:monthlyFin.revenue, costTotal:monthlyFin.cost, collectedTotal,
-    profitInvoiced: monthlyFin.profit, profitCollected: monthlyFin.profit,
+    monthLabel:m, closedAt:serverDate().toISOString(), invoicedTotal:monthlyFin.invoicedRevenue, costTotal:monthlyFin.cost, collectedTotal,
+    profitInvoiced: monthlyFin.profitInvoiced, profitCollected: monthlyFin.profit, profitReasons: monthlyFin.profitReasons.map(r=>profitReasonText(r)),
     garmentCount, embroCount, embroRevenue, invoiceCount: invs.length, pendingCustodyCarried,
     readyCount, overdueCount, sewnCount: sewnCountForMonth(m).total,
   });
@@ -1445,7 +1527,7 @@ async function performCloseMonth(){
     const lastDayOfMonth = new Date(y, mo, 0, 23, 59, 59, 999); // the month ends at 11:59:59 pm of its last day
     if(serverDate() <= lastDayOfMonth){ showToast("ما يمكن إقفال الشهر قبل انتهائه فعلياً — هذا متاح للمدير بس قبل نهاية الشهر"); return; }
   }
-  if(!await confirmWithPassword(`بيتم إقفال شهر ${monthDisplay(m)}:\n- يتجمّد تقرير أرباح/خسائر نهائي لهذا الشهر.\n- أي ثوب جاهز ما انسلّم يتحول لحالة "معلقة" وينتقل لقائمة المتعثرة (الثياب اللي لسا بالإنتاج تكمل مرحلتها).\nأدخل كلمة مرورك للتأكيد.`)) return;
+  if(!await confirmWithPassword(`بيتم إقفال شهر ${monthDisplay(m)}:\n- يتجمّد تقرير أرباح/خسائر نهائي لهذا الشهر.\n- أي ثوب جاهز ما انسلّم يبقى بحالة "جاهز" وينتقل للشهر الجاي وينتقل لقائمة المتعثرة (الثياب اللي لسا بالإنتاج تكمل مرحلتها).\nأدخل كلمة مرورك للتأكيد.`)) return;
   // guard against a double-click (or a retry after a silent save failure) re-closing the same
   // month and re-running payroll a second time while the first close is still in flight
   const btn = $("closeMonthBtn");

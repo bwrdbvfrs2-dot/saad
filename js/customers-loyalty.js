@@ -521,7 +521,7 @@ function findCustomerByMobile(mobile){ return state.customers.find(c=>c.mobile==
 // (Before, "debt" summed the unpaid part of every garment including ones still being cut or
 // sewn, and "stuck" counted every undelivered garment including brand-new orders.)
 // ---- ready thobes waiting for pickup: a day counter, and the day they turn into a ready-made thobe for sale
-function readyToSaleDays(){ return state.settings.readyToSaleDays || 67; }
+function readyToSaleDays(){ return state.settings.readyToSaleDays || 90; }
 function daysSinceDate(dateStr){
   const a = Date.parse(dateStr), b = Date.parse(todayStr());
   return (isNaN(a)||isNaN(b)) ? 0 : Math.max(0, Math.round((b-a)/86400000));

@@ -515,8 +515,9 @@ function renderSuppliers(){
   // layout: a column of buttons on the right, the chosen card on the left.
   // rent cards («إيجار») always get their own button; fully paid suppliers share one button «المسدّدين بالكامل»
   const isRent = s=>s.kind==="إيجار";
-  const owing = state.suppliers.filter(s=>!settledOf(s) || isRent(s));
-  const groupSettled = state.suppliers.filter(s=>settledOf(s) && !isRent(s));
+  const zeroOf = s=> s.balance<0.005;
+  const owing = state.suppliers.filter(s=>isRent(s) || !zeroOf(s));
+  const groupSettled = state.suppliers.filter(s=>!isRent(s) && zeroOf(s));
   const paidOf = s=>(s.payments||[]).reduce((a,p)=>a+p.amount,0);
   const keys = [...owing.map(s=>s.id), ...(groupSettled.length ? ["__settled__"] : [])];
   if(!keys.includes(supSelectedKey)) supSelectedKey = keys[0] || null;
@@ -2479,6 +2480,7 @@ function closingSummaryHtml(monthLabel){
       ${row("ثياب تم تفصيلها بالشهر", (()=>{ const t = sewnCountText(r.monthLabel); return `${r.sewnCount!==undefined?r.sewnCount:t.total} ثوب${t.detail?` (${esc(t.detail)})`:""}`; })())}
       ${row("المفوتر", sar(r.invoicedTotal))}${row("التكلفة", sar(r.costTotal))}${row("الربح (مفوتر)", sar(r.profitInvoiced))}
       ${row("المقبوض فعلياً", sar(r.collectedTotal))}${row("الربح (مقبوض)", sar(r.profitCollected))}
+      ${(r.profitReasons||[]).length ? row("أسباب نقص الربح", (r.profitReasons||[]).map(x=>esc(x)).join(" — ")) : ""}
       ${row("التطريز", `${r.embroCount||0} ثوب — ${sar(r.embroRevenue)}`)}
       ${r.readyCount!==undefined?row("ثياب جاهزة ما انسلّمت وقت الإقفال", r.readyCount):""}${r.overdueCount!==undefined?row("ثياب متأخرة وقت الإقفال", r.overdueCount):""}
       ${r.pendingCustodyCarried>0.01?row("أمانات معلّقة مرحّلة", sar(r.pendingCustodyCarried)):""}

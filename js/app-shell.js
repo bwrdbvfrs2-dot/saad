@@ -1139,19 +1139,23 @@ async function tryLoginOnce(){
     $("loginErr").textContent = wrongCreds ? "اسم المستخدم أو كلمة المرور غير صحيحة" : authErrorMessage(e);
     return;
   }
+  await completeSignIn(u, email);
+}
+// after Firebase has the signed-in user (typed now, or restored from the last visit): load the shop data and find this person's account
+async function completeSignIn(u, email){
   setLoginBusy(true, "جاري تحميل بيانات المحل…");
   await afterSignedIn();
   if(stateLoadFailed){
     stopListeningToState(); stopListeningToCatalog();
     await fbAuth.signOut().catch(()=>{});
     $("loginErr").textContent = `تعذّر تحميل بيانات المحل من السيرفر — تأكد من الإنترنت، حدّث الصفحة (F5) وادخل مرة ثانية${stateLoadError?` (${stateLoadError})`:""}`;
-    return;
+    return false;
   }
   let found = state.users.find(x=>x.authUid===fbAuth.currentUser.uid);
   // a password change whose shop-data save never landed leaves the username pointing at the new login
   // account while the user record still holds the old one. The username record (only a manager can
   // repoint it) says which account is this person's, so a manager's record is re-linked to it here.
-  if(!found) found = await repairLoginLink(u, email);
+  if(!found && u) found = await repairLoginLink(u, email); // only a typed sign-in knows the username
   if(!found){
     console.error("signed in but no matching state.users entry for uid", fbAuth.currentUser.uid);
     stopListeningToState(); stopListeningToCatalog();
@@ -1160,12 +1164,24 @@ async function tryLoginOnce(){
     $("loginErr").textContent = rec && rec.role!=="مدير"
       ? "بيانات دخولك تحتاج تحديث — اطلب من المدير يعيد تعيين كلمة مرورك من إعدادات المستخدمين"
       : "تعذّر العثور على حساب مطابق داخل بيانات المحل — تواصل مع الدعم الفني";
-    return;
+    return false;
   }
   currentUser=found;
   $("loginScreen").classList.add("hidden"); $("app").classList.remove("hidden");
   $("curUserLbl").textContent = currentUser.username+" ("+currentUser.role+")";
   applyRolePermissions(); resetForm(); resetSaleForm(); renderAll();
+  return true;
+}
+// a page opened or reloaded while Firebase still holds the signed-in user: carry on with it, no password typed
+async function restoreSignedInSession(){
+  const user = await new Promise(resolve=>{ const off = fbAuth.onAuthStateChanged(x=>{ off(); resolve(x); }); });
+  if(!user || currentUser) return;
+  $("loginFormState").classList.add("hidden"); $("loginLoadingState").classList.remove("hidden");
+  setLoginBusy(true, "جاري استعادة الجلسة…");
+  let ok = false;
+  try{ ok = await completeSignIn(null, ""); }
+  finally{ setLoginBusy(false); }
+  if(!ok){ $("loginLoadingState").classList.add("hidden"); $("loginFormState").classList.remove("hidden"); }
 }
 async function trySetupFirstAccount(){
   const u = $("setupUser").value.trim(), p = $("setupPass").value, pc = $("setupPassConfirm").value;
@@ -1203,6 +1219,19 @@ async function trySetupFirstAccount(){
   applyRolePermissions(); resetForm(); resetSaleForm(); renderAll();
   showToast("تم إعداد الحساب بنجاح — أهلاً بك");
 }
+// after «خروج» the shop's records must not stay in this page's memory: keep the settings (shop name, look),
+// empty every list and record, and drop the caches. The next sign-in loads the shop data again from the server.
+function wipeInMemoryShopData(){
+  if(state && typeof state==="object"){
+    Object.keys(state).forEach(k=>{
+      if(k==="settings") return;
+      if(Array.isArray(state[k])) state[k].length = 0;
+      else if(state[k] && typeof state[k]==="object") state[k] = {};
+    });
+  }
+  [catalogSaved, shardSaved, archiveSaved].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));
+  archiveIndex = {}; notifArchiveIndex = {};
+}
 async function logout(){
   // an admin-approved opening-balance edit is only good for the session it was granted in —
   // expire any of this user's unused approvals now so logging back in doesn't silently re-grant them
@@ -1214,6 +1243,7 @@ async function logout(){
   currentUser=null; sensitiveUnlocked=false; $("loginUser").value=""; $("loginPass").value=""; $("loginErr").textContent="";
   $("app").classList.add("hidden"); $("loginScreen").classList.remove("hidden");
   stopListeningToState(); stopListeningToCatalog();
+  wipeInMemoryShopData();
   try{ await fbAuth.signOut(); }catch(e){ console.error("sign-out failed", e); }
 }
 function applyRolePermissions(){

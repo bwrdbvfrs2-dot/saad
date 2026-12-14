@@ -1005,9 +1005,22 @@ function printUndelivered(){
   const head = `<h2>تقرير الثياب غير المسلّمة — ${periodLabel("undel")}</h2>`;
   const cols = `<th>رقم الفاتورة</th><th>المستفيد</th><th>الجوال</th><th>نوع القماش</th><th>الخياط</th><th>السعر</th><th>الحالة</th><th>شهر الإصدار</th>`;
   const rowHtml = ({inv,g}, withWa)=> `<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${esc(inv.customerMobile||"—")}${withWa && inv.customerMobile ? ` <a href="${waLink(inv.customerMobile, undeliveredWaMessage(inv, g))}" target="_blank" class="icon-btn" title="إرسال تذكير واتساب"><i data-lucide="message-circle"></i></a>` : ""}</td><td>${esc(g.fabricType)}</td><td>${esc(g.tailor||"—")}</td><td>${fmtSar(garmentNetSalePrice(g, inv))} ﷼</td><td>${STATUSES.find(s=>s.v===g.status)?.label||g.status}</td><td>${monthDisplay(inv.originMonth)}</td></tr>`;
-  const table = withWa => `<table><thead><tr>${cols}</tr></thead><tbody>${rows.map(r=>rowHtml(r, withWa)).join("") || `<tr><td colspan="8">لا يوجد</td></tr>`}</tbody></table><p>إجمالي: ${rows.length}</p>`;
+  // on screen: 25 garments a page; the printed copy has all of them
+  const PER_PAGE = 25;
+  const pages = Math.max(1, Math.ceil(rows.length/PER_PAGE));
+  window.undelPageIdx = Math.min(Math.max(0, window.undelPageIdx||0), pages-1);
+  const pageStart = window.undelPageIdx*PER_PAGE;
+  // a garment row repeats the invoice number, customer and mobile only on the first row of its invoice
+  const rowsHtml = (list, withWa, offset)=> list.map((r,k)=>{
+    const i = offset+k; let h = rowHtml(r, withWa);
+    if(i>0 && rows[i-1].inv.id===r.inv.id) h = h.replace(/^<tr>(?:<td[^>]*>[\s\S]*?<\/td>){3}/, '<tr><td></td><td></td><td></td>');
+    return h;
+  }).join("");
+  const table = withWa => `<table><thead><tr>${cols}</tr></thead><tbody>${withWa ? rowsHtml(rows.slice(pageStart, pageStart+PER_PAGE), true, pageStart) : rowsHtml(rows, false, 0)}${rows.length ? "" : `<tr><td colspan="8">لا يوجد</td></tr>`}</tbody></table><p>إجمالي: ${rows.length}</p>`;
+  window.undelPageGo = d=>{ window.undelPageIdx = (window.undelPageIdx||0)+d; printUndelivered(); };
+  const pager = pages>1 ? `<div style="display:flex;gap:8px;align-items:center;margin-top:8px;"><button class="btn btn-ghost btn-sm" ${window.undelPageIdx<=0?"disabled":""} onclick="undelPageGo(-1)">السابق</button><span class="sub">صفحة ${window.undelPageIdx+1} من ${pages}</span><button class="btn btn-ghost btn-sm" ${window.undelPageIdx>=pages-1?"disabled":""} onclick="undelPageGo(1)">التالي</button></div>` : "";
   const html = head + table(false); // the printed copy has no WhatsApp icons
-  $("undeliveredReportView").innerHTML = `<div class="table-wrap">${head + table(true)}</div><button class="btn btn-ghost btn-sm" id="printUndeliveredNowBtn" style="margin-top:10px;">طباعة</button>`;
+  $("undeliveredReportView").innerHTML = `<div class="table-wrap">${head + table(true)}</div>${pager}<button class="btn btn-ghost btn-sm" id="printUndeliveredNowBtn" style="margin-top:10px;">طباعة</button>`;
   refreshLucideIcons();
   $("printUndeliveredNowBtn").addEventListener("click", ()=>{ printHtml(html); });
 }
@@ -2039,6 +2052,7 @@ $("setWaPromo").addEventListener("input", ()=>{
   $("loginLoadingState").classList.add("hidden");
   if(shopExists) $("loginFormState").classList.remove("hidden");
   else $("firstSetupFormState").classList.remove("hidden");
+  if(shopExists) restoreSignedInSession(); // Firebase may still hold the last signed-in user
   $("dailyDate").value = todayStr();
   $("expDate").value = todayStr();
   $("distStatusFilter").innerHTML += STATUSES.map(s=>`<option value="${s.v}">${s.label}</option>`).join("");

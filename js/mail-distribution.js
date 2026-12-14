@@ -820,10 +820,14 @@ function computeOverdueLists(){
   const tomorrow = (()=>{ const d=serverDate(); d.setDate(d.getDate()+1); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); })();
   const pending = allPendingGarments();
   const cutBufferDays = state.settings.cuttingOverdueDays||3;
+  // compared by calendar day (YYYY-MM-DD), not by time: a garment is late on cutting only from the day AFTER its cut deadline
+  const cutDeadlineOf = inv=>{
+    const d = new Date(inv.expectedDeliveryDate+"T00:00:00"); d.setDate(d.getDate()-cutBufferDays);
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  };
   const cuttingOverdue = pending.filter(({inv,g})=>{
     if(g.status!=="جديد" || !inv.expectedDeliveryDate) return false;
-    const cutDeadline = new Date(inv.expectedDeliveryDate); cutDeadline.setDate(cutDeadline.getDate()-cutBufferDays);
-    return serverDate() > cutDeadline;
+    return today > cutDeadlineOf(inv);
   }).sort((a,b)=> a.inv.expectedDeliveryDate.localeCompare(b.inv.expectedDeliveryDate));
   const deliveryOverdue = pending.filter(({inv})=> inv.expectedDeliveryDate && inv.expectedDeliveryDate<today)
     .sort((a,b)=> a.inv.expectedDeliveryDate.localeCompare(b.inv.expectedDeliveryDate));
@@ -897,7 +901,9 @@ function renderDashboardKPIs(){
     kpiCard("c-sales","banknote","مبيعات اليوم (المقبوض)", salesToday.toFixed(0)+" ﷼") +
     kpiCard("c-sales","receipt","إجمالي فواتير اليوم", fmtSar(invoicedToday)+" ﷼") +
     kpiCard("c-count","file-text","فواتير اليوم", `${todaysInvoices.length} فاتورة`, `${garmentsToday} ثوب`+(todaysSalesInvoices.length?` · ${todaysSalesInvoices.length} مبيعات`:"")) +
-    kpiCard("c-due","wallet","مبالغ مستحقة", totalDue.toFixed(0)+" ﷼") +
+    (()=>{ const b = shopBalancesSummary();
+      const sub = `مسلّم وما تسدد ${fmtSar(b.customers+b.credit)} (داخل) · تحت التفصيل ${fmtSar(b.inProgress)} (داخل) · ديون سابقة ${fmtSar(b.opening)} (مو داخل) · الفرق عن بطاقة الديون ${fmtSar(b.opening-b.inProgress)}`;
+      return kpiCard("c-due","wallet","مبالغ مستحقة", totalDue.toFixed(0)+" ﷼", sub); })() +
     kpiCard("c-progress","loader","قيد التنفيذ", `${inProgressCount} ثوب`) +
     capacityKpi(garmentsNotSewnCount()) +
     kpiCard("c-ready","check-circle-2","جاهز ما انسلّم (كل الأشهر)", `${readyAll.length} ثوب`, (readyPrev?`منها ${readyPrev} من أشهر سابقة · `:"")+"اضغط للقائمة والتذكير", {onclick:"openReadyUndeliveredList()", title:"اضغط للقائمة مع إرسال تذكير"}) +
@@ -929,8 +935,9 @@ function renderDashboardWorkDistribution(){
   const visible = STATUSES.filter(s=> s.v!=="ملغي" && s.v!=="معلقة");
   el.innerHTML = visible.map(s=> `<div class="report-card"><div class="st"><span class="badge ${s.cls}">${s.label}</span></div><div class="amt">${counts[s.v]}</div><div class="cnt">ثوب</div></div>`).join("");
 }
+// same rule as the stuck report: ready, not picked up, and 7 days or more since the ready date (cutting is not stuck)
 function renderPendingList(){
-  const rows = allPendingGarments();
+  const rows = overdueReadyGarments();
   const tbody = $("pendingBody"); tbody.innerHTML="";
   if(rows.length===0){ tbody.innerHTML=`<tr><td colspan="6">${emptyStateHtml("check-circle-2","ما فيه ثياب متعثرة")}</td></tr>`; return; }
   // built as one string and set once — appending to innerHTML re-parsed the whole table on every row
@@ -938,9 +945,10 @@ function renderPendingList(){
   const html = [];
   rows.forEach(({inv,g,idx})=>{
     const st = STATUSES.find(s=>s.v===g.status);
-    const waBtn = inv.customerMobile ? `<a href="${waLink(inv.customerMobile, buildReminderMessage(inv,g))}" target="_blank" class="btn btn-ghost btn-sm" style="white-space:nowrap;" title="تذكير واتساب">تذكير</a>` : "";
+    // the text follows the garment's stage: only «جاهز»/«معلقة» get the "ready" reminder (same rule as the undelivered report)
+    const waBtn = inv.customerMobile ? `<a href="${waLink(inv.customerMobile, undeliveredWaMessage(inv,g))}" target="_blank" class="btn btn-ghost btn-sm" style="white-space:nowrap;" title="تذكير واتساب">تذكير</a>` : "";
     html.push(`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${esc(g.fabricType)}</td>
-      <td><span class="badge ${st.cls}">${st.label}</span></td><td>${monthDisplay(inv.originMonth)}</td>
+      <td><span class="badge ${st.cls}">${st.label}</span></td><td>${daysSinceDate(g.readyDate)} يوم</td>
       <td style="white-space:nowrap;"><button class="btn btn-ghost btn-sm jump-to-invoice-btn" data-number="${inv.number.replace(/"/g,"&quot;")}">فتح</button> <button class="btn btn-ghost btn-sm" onclick="printCuttingCard('${inv.id}', ${idx})" title="طباعة كرت القصاص">كرت القصاص</button> ${waBtn}</td></tr>`);
   });
   tbody.innerHTML = html.join("");
