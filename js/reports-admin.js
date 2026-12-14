@@ -2052,6 +2052,7 @@ $("setWaPromo").addEventListener("input", ()=>{
   $("loginLoadingState").classList.add("hidden");
   if(shopExists) $("loginFormState").classList.remove("hidden");
   else $("firstSetupFormState").classList.remove("hidden");
+  if(shopExists) restoreSignedInSession(); // Firebase may still hold the last signed-in user
   $("dailyDate").value = todayStr();
   $("expDate").value = todayStr();
   $("distStatusFilter").innerHTML += STATUSES.map(s=>`<option value="${s.v}">${s.label}</option>`).join("");
