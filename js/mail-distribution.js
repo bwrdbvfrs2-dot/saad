@@ -410,6 +410,14 @@ async function submitBonusOrDeduction(){
   $("bonusAmount").value=""; $("bonusReason").value="";
   showToast(`تم تنفيذ القرار رقم ${seq}`);
 }
+// a date and time in the same form as the other dates on the screens (2026-12-14 09:56, Latin digits, Riyadh time)
+function dateTimeLabel(iso){
+  if(!iso) return "—";
+  const d = new Date(iso);
+  const day = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"}).format(d);
+  const time = new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Riyadh",hour:"2-digit",minute:"2-digit",hour12:false}).format(d);
+  return `${day} ${time}`;
+}
 function renderReturnsLog(){
   const el = $("returnsLogView");
   if(!el || !currentUser) return;
@@ -417,12 +425,16 @@ function renderReturnsLog(){
   const returns = state.invoiceReturns.slice().reverse();
   const deleted = state.deletedInvoicesLog.slice().reverse();
   let html = `<h4 style="margin:0 0 8px;font-size:14px;">سجل المرتجعات (${returns.length})</h4>`;
-  html += returns.length ? `<div class="table-wrap"><table><thead><tr><th>الفاتورة</th><th>السبب</th><th>المبلغ المرتجع</th><th>خسارة قماش/تصنيع</th><th>التاريخ</th><th>بواسطة</th></tr></thead><tbody>` +
-    returns.map(r=>`<tr><td>${r.invoiceNumber}</td><td>${esc(r.reason)}</td><td>${r.refundAmount?r.refundAmount.toFixed(0)+" ﷼":"—"}</td><td>${r.lostCost?`<span style="color:var(--loss);">${r.lostCost.toFixed(0)} ﷼</span>`:"—"}</td><td>${r.date}</td><td>${r.recordedBy}</td></tr>`).join("") +
+  // one line per return (invoice, refunded amount, date, arrow); the reason, the fabric/making loss and who recorded it open under the line on the phone
+  const money = v => `${fmtSar(v)} ﷼`;
+  html += returns.length ? `<div class="table-wrap"><table class="ret-table"><thead><tr><th>الفاتورة</th><th class="debt-desk">السبب</th><th>المبلغ المرتجع</th><th class="debt-desk">خسارة قماش/تصنيع</th><th>التاريخ</th><th class="debt-desk">بواسطة</th><th></th></tr></thead><tbody>` +
+    returns.map(r=>`<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td>${r.invoiceNumber}</td><td class="debt-desk">${esc(r.reason)}</td><td class="amt-cell">${r.refundAmount?money(r.refundAmount):"—"}</td><td class="debt-desk">${r.lostCost?`<span style="color:var(--loss);">${money(r.lostCost)}</span>`:"—"}</td><td>${r.date}</td><td class="debt-desk">${esc(r.recordedBy)}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="7"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`السبب: ${esc(r.reason||"—")}`, r.lostCost?`خسارة قماش/تصنيع: ${money(r.lostCost)}`:"", `بواسطة: ${esc(r.recordedBy)}`])}</div></td></tr>`).join("") +
     `</tbody></table></div>` : `<p class="sub">ما فيه مرتجعات مسجّلة بعد.</p>`;
   html += `<div class="stitch"></div><h4 style="margin:0 0 8px;font-size:14px;">سجل الفواتير المحذوفة (${deleted.length})</h4>`;
-  html += deleted.length ? `<div class="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>المستفيد</th><th>الإجمالي</th><th>تاريخ الحذف</th><th>بواسطة</th></tr></thead><tbody>` +
-    deleted.map(d=>`<tr><td>${esc(d.invoiceSnapshot.number)}</td><td>${esc(d.invoiceSnapshot.customerName||"—")}</td><td>${invoiceSaleTotal(d.invoiceSnapshot).toFixed(0)} ﷼</td><td>${new Date(d.deletedAt).toLocaleString("ar-SA")}</td><td>${d.deletedBy}</td></tr>`).join("") +
+  html += deleted.length ? `<div class="table-wrap"><table class="del-inv-table"><thead><tr><th>رقم الفاتورة</th><th>المستفيد</th><th>الإجمالي</th><th class="debt-desk">تاريخ الحذف</th><th class="debt-desk">بواسطة</th><th></th></tr></thead><tbody>` +
+    deleted.map(d=>`<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td>${esc(d.invoiceSnapshot.number)}</td><td>${esc(d.invoiceSnapshot.customerName||"—")}</td><td class="amt-cell">${money(invoiceSaleTotal(d.invoiceSnapshot))}</td><td class="debt-desk">${dateTimeLabel(d.deletedAt)}</td><td class="debt-desk">${esc(d.deletedBy)}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="6"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`تاريخ الحذف: ${dateTimeLabel(d.deletedAt)}`, `بواسطة: ${esc(d.deletedBy)}`])}</div></td></tr>`).join("") +
     `</tbody></table></div>` : `<p class="sub">ما فيه فواتير محذوفة.</p>`;
   el.innerHTML = html;
 }

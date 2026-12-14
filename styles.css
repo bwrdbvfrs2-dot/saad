@@ -954,3 +954,17 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 /* on the computer a line with nothing to open does not react to a press: no hover, no highlight, no detail */
 @media (min-width:601px){ tr.line-desk-none{pointer-events:none;cursor:default;} }
 .lin-table thead th:last-child{width:0;padding:0;border:0;}
+/* returns and deleted invoices: three key columns and the arrow on the phone; the rest opens under the line */
+@media (max-width:600px){
+  .ret-table,.del-inv-table{table-layout:fixed;width:100%;min-width:0;}
+  .ret-table td,.del-inv-table td{white-space:normal;}
+  .ret-table th,.del-inv-table th{white-space:nowrap;}
+  .ret-table th:nth-child(1),.ret-table td:nth-child(1){width:24%;}
+  .ret-table th:nth-child(3),.ret-table td:nth-child(3){width:30%;white-space:nowrap;}
+  .ret-table th:nth-child(5),.ret-table td:nth-child(5){width:36%;white-space:nowrap;}
+  .ret-table th:last-child,.ret-table td:last-child{width:10%;text-align:end;}
+  .del-inv-table th:nth-child(1),.del-inv-table td:nth-child(1){width:28%;}
+  .del-inv-table th:nth-child(2),.del-inv-table td:nth-child(2){width:34%;}
+  .del-inv-table th:nth-child(3),.del-inv-table td:nth-child(3){width:28%;white-space:nowrap;}
+  .del-inv-table th:last-child,.del-inv-table td:last-child{width:10%;text-align:end;}
+}
