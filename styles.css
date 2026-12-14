@@ -907,3 +907,13 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 .pay-table td[colspan] .row-2,.pay-table td[colspan] .row-3{grid-template-columns:minmax(0,1fr) !important;}
 .pay-table td[colspan] input,.pay-table td[colspan] select,.pay-table td[colspan] button{max-width:100%;min-width:0;box-sizing:border-box;}
 .pay-table td[colspan] .garment-card{margin:0;min-width:0;}
+/* closed months: month, invoiced and profit on the phone with the arrow; the rest and the print buttons open under the line */
+@media (max-width:600px){
+  .arc-table{table-layout:fixed;width:100%;min-width:0;}
+  .arc-table td{white-space:normal;}
+  .arc-table th{white-space:nowrap;}
+  .arc-table th:nth-child(1),.arc-table td:nth-child(1){width:34%;}
+  .arc-table th:nth-child(3),.arc-table td:nth-child(3){width:28%;white-space:nowrap;}
+  .arc-table th:nth-child(5),.arc-table td:nth-child(5){width:28%;white-space:nowrap;}
+  .arc-table th:last-child,.arc-table td:last-child{width:10%;text-align:end;}
+}

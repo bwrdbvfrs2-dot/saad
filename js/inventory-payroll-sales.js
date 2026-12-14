@@ -2417,17 +2417,15 @@ async function deleteExpense(id){
 function renderClosedReports(){
   const el=$("archiveList");
   if(state.closingReports.length===0){ el.innerHTML=`<p class="sub">ما فيه أشهر مقفلة بعد.</p>`; return; }
-  el.innerHTML = state.closingReports.slice().reverse().map(r=>`
-    <div class="archive-item">
-      <b>${monthDisplay(r.monthLabel)}</b> — ${r.invoiceCount} فاتورة / ${r.garmentCount} ثوب — تم تفصيل ${r.sewnCount!==undefined?r.sewnCount:sewnCountForMonth(r.monthLabel).total} ثوب<br>
-      <span class="sub">مفوتر: ${r.invoicedTotal.toFixed(0)} ﷼ · تكلفة: ${r.costTotal.toFixed(0)} ﷼ · ربح (مفوتر): ${r.profitInvoiced.toFixed(0)} ﷼</span><br>
-      <span class="sub">مقبوض فعلياً: ${r.collectedTotal.toFixed(0)} ﷼ · ربح (مقبوض): ${r.profitCollected.toFixed(0)} ﷼</span><br>
-      <span class="sub">تطريز: ${r.embroCount||0} ثوب — ${(r.embroRevenue||0).toFixed(0)} ﷼</span>${r.pendingCustodyCarried>0.01?`<br><span class="sub" style="color:var(--gold-soft);">أمانات معلّقة مرحّلة لهذا الشهر: ${r.pendingCustodyCarried.toFixed(0)} ﷼</span>`:""}
-      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn btn-ghost btn-sm" onclick="printClosingReport('${r.monthLabel}')">طباعة الملخص</button>
-        <button class="btn btn-ghost btn-sm" onclick="printClosingDetail('${r.monthLabel}')">التقرير التفصيلي</button>
-      </div>
-    </div>`).join("");
+  // one line per closed month (month, invoiced, profit, arrow); the rest and the two print buttons open under the line
+  const money = v => `${fmtSar(v||0)} ﷼`;
+  const rows = state.closingReports.slice().reverse().map(r=>{
+    const sewn = r.sewnCount!==undefined ? r.sewnCount : sewnCountForMonth(r.monthLabel).total;
+    const custody = r.pendingCustodyCarried>0.01 ? factStack([`أمانات معلّقة مرحّلة لهذا الشهر: ${money(r.pendingCustodyCarried)}`]) : "";
+    return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td><b>${monthDisplay(r.monthLabel)}</b></td><td class="debt-desk">${r.invoiceCount} فاتورة / ${r.garmentCount} ثوب</td><td class="amt-cell">${money(r.invoicedTotal)}</td><td class="debt-desk amt-cell">${money(r.costTotal)}</td><td class="amt-cell">${money(r.profitInvoiced)}</td><td class="debt-desk amt-cell">${money(r.collectedTotal)}</td><td class="debt-desk amt-cell">${money(r.profitCollected)}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail" style="display:none;"><td colspan="8"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`الفواتير والثياب: ${r.invoiceCount} فاتورة / ${r.garmentCount} ثوب`, `التكلفة: ${money(r.costTotal)}`, `مقبوض فعلياً: ${money(r.collectedTotal)}`, `ربح (مقبوض): ${money(r.profitCollected)}`])}</div><div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`تم تفصيل: ${sewn} ثوب`, `تطريز: ${r.embroCount||0} ثوب — ${money(r.embroRevenue)}`])}</div>${custody?`<div style="font-size:12px;color:var(--gold-soft);margin-bottom:6px;">${custody}</div>`:""}<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-ghost btn-sm" onclick="printClosingReport('${r.monthLabel}')">طباعة الملخص</button><button class="btn btn-ghost btn-sm" onclick="printClosingDetail('${r.monthLabel}')">التقرير التفصيلي</button></div></td></tr>`;
+  }).join("");
+  el.innerHTML = `<div class="table-wrap"><table class="arc-table"><thead><tr><th>الشهر</th><th class="debt-desk">الفواتير والثياب</th><th>المفوتر</th><th class="debt-desk">التكلفة</th><th>ربح (مفوتر)</th><th class="debt-desk">المقبوض</th><th class="debt-desk">ربح (مقبوض)</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function printClosingReport(monthLabel){ printHtml(closingSummaryHtml(monthLabel)); }
 // the full picture of a closed month: the frozen summary on top, then every invoice, collection,
