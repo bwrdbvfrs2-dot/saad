@@ -398,6 +398,7 @@ function linifyDailyTables(root){
 }
 // one table turned into lines (the same rules for any screen table)
 function linifyTable(table){
+  if(!table) return;
   const phone = window.matchMedia("(max-width:600px)").matches;
   (function(table){
     const head = table.querySelector("thead tr"); if(!head) return;
@@ -421,7 +422,7 @@ function linifyTable(table){
     const rows = [...tb.querySelectorAll(":scope > tr")].filter(tr=>tr.children.length===n);
     rows.forEach(tr=>{
       const cells = [...tr.children];
-      const detail = hiddenIdx.map(i=>`${heads[i]}: ${cells[i].innerHTML.trim()||"—"}`);
+      const detail = hiddenIdx.map(i=>`${heads[i]}: ${ltrDates(cells[i].innerHTML.trim()||"—")}`);
       cells.forEach((td,i)=>{ if(!visible.includes(i)) td.classList.add("debt-desk"); });
       tr.classList.add("debt-line", "line-desk-none");
       tr.setAttribute("onclick","toggleDebtRow(this)");
@@ -2184,10 +2185,11 @@ $("setWaPromo").addEventListener("input", ()=>{
   $("itemCardSearchInput").addEventListener("input", renderItemCards);
   $("submitBonusBtn").addEventListener("click", submitBonusOrDeduction);
   $("addSeasonBtn").addEventListener("click", addSeason);
-  const showTailorReport = ()=>{ $("tailorReportView").innerHTML = buildTailorMonthlyReport($("tailorReportSelect").value, $("tailorReportMonth").value || todayStr().slice(0,7)); };
+  // the screen: one line per invoice (number, customer, wage, arrow) with the dates and count under it; the print keeps the full table
+  const showTailorReport = ()=>{ $("tailorReportView").innerHTML = buildTailorMonthlyReport($("tailorReportSelect").value, $("tailorReportMonth").value || todayStr().slice(0,7)); linifyTable($("tailorReportView").querySelector("table")); };
   $("tailorReportSelect").addEventListener("change", showTailorReport);
   $("tailorReportMonth").addEventListener("change", showTailorReport);
-  $("printTailorReportBtn").addEventListener("click", ()=>{ showTailorReport(); printHtml(`<div style="direction:rtl;">${$("tailorReportView").innerHTML}</div>`); });
+  $("printTailorReportBtn").addEventListener("click", ()=>{ printHtml(`<div style="direction:rtl;">${buildTailorMonthlyReport($("tailorReportSelect").value, $("tailorReportMonth").value || todayStr().slice(0,7))}</div>`); });
   $("alterReportMonth").addEventListener("change", renderAlterationsMonthlyReport);
   $("rpSaveBtn").addEventListener("click", saveNewRepair);
   $("repairsSearch").addEventListener("input", renderRepairsList);
