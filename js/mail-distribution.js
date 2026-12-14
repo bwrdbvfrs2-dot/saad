@@ -935,8 +935,9 @@ function renderDashboardWorkDistribution(){
   const visible = STATUSES.filter(s=> s.v!=="ملغي" && s.v!=="معلقة");
   el.innerHTML = visible.map(s=> `<div class="report-card"><div class="st"><span class="badge ${s.cls}">${s.label}</span></div><div class="amt">${counts[s.v]}</div><div class="cnt">ثوب</div></div>`).join("");
 }
+// same rule as the stuck report: ready, not picked up, and 7 days or more since the ready date (cutting is not stuck)
 function renderPendingList(){
-  const rows = allPendingGarments();
+  const rows = overdueReadyGarments();
   const tbody = $("pendingBody"); tbody.innerHTML="";
   if(rows.length===0){ tbody.innerHTML=`<tr><td colspan="6">${emptyStateHtml("check-circle-2","ما فيه ثياب متعثرة")}</td></tr>`; return; }
   // built as one string and set once — appending to innerHTML re-parsed the whole table on every row
@@ -947,7 +948,7 @@ function renderPendingList(){
     // the text follows the garment's stage: only «جاهز»/«معلقة» get the "ready" reminder (same rule as the undelivered report)
     const waBtn = inv.customerMobile ? `<a href="${waLink(inv.customerMobile, undeliveredWaMessage(inv,g))}" target="_blank" class="btn btn-ghost btn-sm" style="white-space:nowrap;" title="تذكير واتساب">تذكير</a>` : "";
     html.push(`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${esc(g.fabricType)}</td>
-      <td><span class="badge ${st.cls}">${st.label}</span></td><td>${monthDisplay(inv.originMonth)}</td>
+      <td><span class="badge ${st.cls}">${st.label}</span></td><td>${daysSinceDate(g.readyDate)} يوم</td>
       <td style="white-space:nowrap;"><button class="btn btn-ghost btn-sm jump-to-invoice-btn" data-number="${inv.number.replace(/"/g,"&quot;")}">فتح</button> <button class="btn btn-ghost btn-sm" onclick="printCuttingCard('${inv.id}', ${idx})" title="طباعة كرت القصاص">كرت القصاص</button> ${waBtn}</td></tr>`);
   });
   tbody.innerHTML = html.join("");
