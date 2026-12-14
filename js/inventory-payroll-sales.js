@@ -1872,10 +1872,12 @@ async function saveSaleInvoice(){
 function renderSalesInvoicesList(){
   const tbody = $("salesInvoicesBody");
   const rows = state.salesInvoices.slice().reverse();
+  // one line per sale (number, customer, total, arrow); the date opens under the line on the phone (the computer shows it in its column)
   tbody.innerHTML = rows.length ? rows.map(inv=>{
     const total = saleNetTotal(inv);
-    return `<tr><td>${esc(inv.number)}</td><td>${inv.date}</td><td>${esc(inv.customerName)}</td><td>${fmtSar(total)} ﷼</td></tr>`;
-  }).join("") : `<tr><td colspan="4">${emptyStateHtml("shopping-bag","ما فيه فواتير مبيعات بعد.")}</td></tr>`;
+    return `<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td>${esc(inv.number)}</td><td class="debt-desk">${inv.date}</td><td>${esc(inv.customerName)}</td><td class="amt-cell">${fmtSar(total)} ﷼</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`التاريخ: ${inv.date}`])}</div></td></tr>`;
+  }).join("") : `<tr><td colspan="5">${emptyStateHtml("shopping-bag","ما فيه فواتير مبيعات بعد.")}</td></tr>`;
   renderSaleReturnsLog();
 }
 // ---------------- sales invoice returns ----------------
@@ -1884,8 +1886,13 @@ function renderSaleReturnsLog(){
   if(!panel || !currentUser) return;
   panel.style.display = currentUser.role==="مدير" ? "" : "none";
   const rows = (state.salesReturns||[]).slice().reverse();
-  $("saleReturnsBody").innerHTML = rows.length ? rows.map(r=>`<tr><td>${r.date}</td><td>${esc(r.saleInvoiceNumber)}</td><td>${r.lines.map(l=>`${esc(l.name)} ×${l.qty}`).join("، ")}</td><td>${fmtSar(r.refundAmount||0)} ﷼</td><td>${esc(r.reason||"—")}</td><td>${esc(r.recordedBy)}</td></tr>`).join("")
-    : `<tr><td colspan="6" class="sub" style="text-align:center;padding:12px;">ما فيه مرتجعات مبيعات بعد.</td></tr>`;
+  // one line per return (date, invoice, refunded amount, arrow); items, reason and who recorded it open under the line on the phone
+  $("saleReturnsBody").innerHTML = rows.length ? rows.map(r=>{
+    const itemsTxt = r.lines.map(l=>`${esc(l.name)} ×${l.qty}`).join("، ");
+    return `<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td>${r.date}</td><td>${esc(r.saleInvoiceNumber)}</td><td class="debt-desk">${itemsTxt}</td><td class="amt-cell">${fmtSar(r.refundAmount||0)} ﷼</td><td class="debt-desk">${esc(r.reason||"—")}</td><td class="debt-desk">${esc(r.recordedBy)}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="7"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`الأصناف: ${itemsTxt}`, `السبب: ${esc(r.reason||"—")}`, `بواسطة: ${esc(r.recordedBy)}`])}</div></td></tr>`;
+  }).join("")
+    : `<tr><td colspan="7" class="sub" style="text-align:center;padding:12px;">ما فيه مرتجعات مبيعات بعد.</td></tr>`;
 }
 function loadSaleReturnLines(){
   const wrap = $("saleReturnLines");

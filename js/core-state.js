@@ -349,7 +349,7 @@ function decorateRiyalIn(root){
       const span = document.createElement("span");
       span.className = "sar-amt";
       span.setAttribute("dir","ltr");
-      span.setAttribute("style","white-space:nowrap;direction:ltr;unicode-bidi:isolate;");
+      span.setAttribute("style","display:inline-flex;align-items:center;direction:ltr;white-space:nowrap;"); // a flex row keeps the number before the symbol in every box, whatever the surrounding direction
       span.textContent = Number(raw).toLocaleString("en-US",{minimumFractionDigits:dec, maximumFractionDigits:dec}) + "\u00A0"; // a real space before the symbol
       span.insertAdjacentHTML("beforeend", sarSymbolSvg());
       frag.append(span);
@@ -360,7 +360,7 @@ function decorateRiyalIn(root){
   });
 }
 // the list screens that show amounts with the symbol; they are re-decorated whenever their content is redrawn
-const RIYAL_WATCH_IDS = ["tab-customerDebts","tab-invoicesList","tab-distribution","tab-itemCards","tab-legacy","tab-purchases","tab-purchaseReturns","expensesBody","deletedExpensesView"];
+const RIYAL_WATCH_IDS = ["tab-customerDebts","tab-invoicesList","tab-distribution","tab-itemCards","tab-legacy","tab-purchases","tab-purchaseReturns","tab-salesInvoice","expensesBody","deletedExpensesView"];
 function startRiyalWatch(){
   RIYAL_WATCH_IDS.forEach(id=>{
     const el = document.getElementById(id);

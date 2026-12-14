@@ -849,3 +849,23 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
   .cust-table th:last-child,.cust-table td:last-child{width:10%;text-align:end;}
 }
 .cust-table td.cust-code{white-space:nowrap;}
+/* sales lists: the main columns and the arrow on the phone; the rest opens under the line; on the computer a row with nothing to open has no arrow */
+@media (max-width:600px){
+  .sales-table,.srt-table{table-layout:fixed;width:100%;min-width:0;}
+  .sales-table td,.srt-table td{white-space:normal;}
+  .sales-table th,.srt-table th{white-space:nowrap;}
+  .sales-table th:nth-child(1),.sales-table td:nth-child(1){width:20%;}
+  .sales-table th:nth-child(3),.sales-table td:nth-child(3){width:48%;}
+  .sales-table th:nth-child(4),.sales-table td:nth-child(4){width:22%;}
+  .sales-table th:last-child,.sales-table td:last-child{width:10%;text-align:end;}
+  .srt-table th:nth-child(1),.srt-table td:nth-child(1){width:32%;white-space:nowrap;}
+  .srt-table th:nth-child(2),.srt-table td:nth-child(2){width:24%;padding-inline-start:16px;}
+  .srt-table th:nth-child(4),.srt-table td:nth-child(4){width:34%;}
+  .srt-table th:last-child,.srt-table td:last-child{width:10%;text-align:end;}
+}
+@media (min-width:601px){
+  tr.line-desk-none .debt-arrow{visibility:hidden;}
+  tr.line-desk-none{cursor:default;}
+  tr.line-desk-none:hover td{background:none;}
+  tr.debt-detail.line-desk-none{display:none !important;}
+}
