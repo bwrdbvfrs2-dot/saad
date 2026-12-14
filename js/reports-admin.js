@@ -435,6 +435,8 @@ function linifyTable(table){
       const newCells = [...Array(n).keys()].map(i=>{ const f = foot.find(x=>x.col===i); return `<td class="${f&&f.cls?f.cls:""}${visible.includes(i)?"":" debt-desk"}">${f?f.html:""}</td>`; });
       tf.innerHTML = newCells.join("") + '<td class="debt-arrow"></td>';
       tf.classList.add("line-desk-none");
+      // the totals on the phone stay on one line
+      [...tf.children].forEach((td,i)=>{ if(visible.includes(i)) td.style.whiteSpace="nowrap"; });
       // a total under a hidden column shows under the footer on the phone
       const hiddenTotals = hiddenIdx.map(i=>({i, f:footAt(i)})).filter(x=>x.f).map(x=>`${heads[x.i]}: ${x.f.html}`);
       if(hiddenTotals.length){
@@ -960,7 +962,14 @@ function showGarmentInventory(){
   // on screen each thobe not yet delivered/cancelled gets a WhatsApp reminder icon; the printed copy doesn't
   const screenHtml = html.replace(/<!--wa:(\d+)-->/g, (m,i)=>{ const {inv,g} = rows[+i];
     return inv.customerMobile && g.status!=="تسليم" && g.status!=="ملغي" ? ` <a href="${waLink(inv.customerMobile, undeliveredWaMessage(inv, g))}" target="_blank" class="icon-btn" title="إرسال تذكير واتساب"><i data-lucide="message-circle"></i></a>` : ""; });
-  $("garmentInventoryView").innerHTML = `<div class="table-wrap">${screenHtml}</div><button class="btn btn-ghost btn-sm" id="printGarmentInventoryBtn" style="margin-top:10px;">طباعة الجرد</button>`;
+  // the screen: the title and headings sit on the page, each table in its own card; the period never splits
+  const periodText = periodLabel("garmInv");
+  let screenOut = screenHtml.split(periodText).join(`<span style="white-space:nowrap;">${periodText}</span>`);
+  screenOut = screenOut.replace(/<h2>/, '<h2 style="display:block;font-size:15px;line-height:1.6;">').replace('<table class="garm-inv-summary" style="max-width:520px;">', '<table class="garm-inv-summary" style="width:100%;">');
+  screenOut = screenOut.replace(/<table[\s\S]*?<\/table>/g, t=>`<div class="table-wrap">${t}</div>`);
+  $("garmentInventoryView").innerHTML = `${screenOut}<button class="btn btn-ghost btn-sm" id="printGarmentInventoryBtn" style="margin-top:10px;">طباعة الجرد</button>`;
+  // the screen's detail table: one line per thobe; the print keeps the full table (html above)
+  linifyTable($("garmentInventoryView").querySelector("table:not(.garm-inv-summary)"));
   refreshLucideIcons();
   $("printGarmentInventoryBtn").addEventListener("click", ()=>{ printHtml(html.replace(/<!--wa:\d+-->/g, "")); });
 }
