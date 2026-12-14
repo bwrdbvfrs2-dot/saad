@@ -394,8 +394,12 @@ function dailySection(title, headers, rows, opts={}){
 // the printed report, the picture sent to WhatsApp and the text keep the full tables
 function linifyDailyTables(root){
   if(!root) return;
+  root.querySelectorAll("section.dr-section table.dr-table").forEach(linifyTable);
+}
+// one table turned into lines (the same rules for any screen table)
+function linifyTable(table){
   const phone = window.matchMedia("(max-width:600px)").matches;
-  root.querySelectorAll("section.dr-section table.dr-table").forEach(table=>{
+  (function(table){
     const head = table.querySelector("thead tr"); if(!head) return;
     const heads = [...head.children].map(th=>th.textContent.trim());
     const n = heads.length; if(n<=3 || table.dataset.linified) return;
@@ -443,11 +447,13 @@ function linifyDailyTables(root){
     table.dataset.linified = "1";
     table.classList.add("lin-table");
     if(phone){
-      const amtW = visible.length>2 ? 30 : 0, firstW = 40, midW = visible.length>2 ? 20 : 60;
+      const amtW = visible.length>2 ? 20 : 0, firstW = visible.length>2 ? 28 : 40, midW = visible.length>2 ? 42 : 60;
       [...head.children].forEach((th,i)=>{ if(i===n) th.style.width="10%"; else if(i===0) th.style.width=firstW+"%"; else if(i===amt) th.style.width=amtW+"%"; else if(visible.includes(i)) th.style.width=midW+"%"; });
+      // a visible amount never breaks onto two lines
+      if(amt!==undefined && amt>=0) [...tb.querySelectorAll(":scope > tr")].forEach(tr=>{ const td=tr.children[amt]; if(td) td.style.whiteSpace="nowrap"; });
       table.style.tableLayout = "fixed"; table.style.width = "100%";
     }
-  });
+  })(table);
 }
 function buildDailyReportHtml(day, r, username){
   const sar = n=> `${fmtSar(n||0)} ﷼`;
@@ -1092,7 +1098,13 @@ function printUndelivered(){
   window.undelPageGo = d=>{ window.undelPageIdx = (window.undelPageIdx||0)+d; printUndelivered(); };
   const pager = pages>1 ? `<div style="display:flex;gap:8px;align-items:center;margin-top:8px;"><button class="btn btn-ghost btn-sm" ${window.undelPageIdx<=0?"disabled":""} onclick="undelPageGo(-1)">السابق</button><span class="sub">صفحة ${window.undelPageIdx+1} من ${pages}</span><button class="btn btn-ghost btn-sm" ${window.undelPageIdx>=pages-1?"disabled":""} onclick="undelPageGo(1)">التالي</button></div>` : "";
   const html = head + table(false); // the printed copy has no WhatsApp icons
-  $("undeliveredReportView").innerHTML = `<div class="table-wrap">${head + table(true)}</div>${pager}<button class="btn btn-ghost btn-sm" id="printUndeliveredNowBtn" style="margin-top:10px;">طباعة</button>`;
+  // the screen: every garment on its own line (the invoice number is repeated on each line); the print keeps the full table
+  const screenRows = list=> list.map(r=> rowHtml(r, true)).join("");
+  // the title sits above the card; the period never splits onto two lines
+  const screenHead = `<h2 style="display:block;font-size:15px;line-height:1.6;">تقرير الثياب غير المسلّمة — <span style="white-space:nowrap;">${periodLabel("undel")}</span></h2>`;
+  const screenTable2 = `<table class="und-table"><thead><tr>${cols}</tr></thead><tbody>${rows.length ? screenRows(rows.slice(pageStart, pageStart+PER_PAGE)) : `<tr><td colspan="8">لا يوجد</td></tr>`}</tbody></table>`;
+  $("undeliveredReportView").innerHTML = `${screenHead}<div class="table-wrap">${screenTable2}</div><p>إجمالي: ${rows.length}</p>${pager}<button class="btn btn-ghost btn-sm" id="printUndeliveredNowBtn" style="margin-top:10px;">طباعة</button>`;
+  linifyTable($("undeliveredReportView").querySelector(".und-table"));
   refreshLucideIcons();
   $("printUndeliveredNowBtn").addEventListener("click", ()=>{ printHtml(html); });
 }
