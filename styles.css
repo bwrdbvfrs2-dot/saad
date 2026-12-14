@@ -969,3 +969,15 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
   .del-inv-table th:nth-child(3),.del-inv-table td:nth-child(3){width:28%;white-space:nowrap;}
   .del-inv-table th:last-child,.del-inv-table td:last-child{width:10%;text-align:end;}
 }
+/* expenses by sub-item: category, sub-item, total and arrow on the phone; count and voucher numbers open under the line */
+@media (max-width:600px){
+  .exs-table{table-layout:fixed;width:100%;min-width:0;}
+  .exs-table td{white-space:normal;}
+  .exs-table th{white-space:nowrap;}
+  .exs-table th:nth-child(1),.exs-table td:nth-child(1){width:26%;}
+  .exs-table th:nth-child(2),.exs-table td:nth-child(2){width:30%;}
+  .exs-table th:nth-child(4),.exs-table td:nth-child(4){width:34%;white-space:nowrap;}
+  .exs-table th:last-child,.exs-table td:last-child{width:10%;text-align:end;}
+}
+/* the facts under a line read from the right on the phone */
+.fact-line{text-align:right;}

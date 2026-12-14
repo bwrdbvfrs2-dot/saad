@@ -1058,7 +1058,21 @@ function showExpenseSubItemsReport(){
   else html+=`<tr style="font-weight:800;border-top:2px solid var(--border);"><td colspan="2">الإجمالي</td><td>${grandCount}</td><td>${fmtSar(grandTotal)} ﷼</td><td></td></tr>`;
   html += `</tbody></table>`;
   html += `<p class="sub" style="margin-top:6px;">لا يدخل في هذا التقرير: الرواتب والسلف، والمشتريات، وسداد الموردين والدائنين، والتحويلات بين الصناديق — لها تقاريرها الخاصة.</p>`;
-  $("expenseSubItemsReportView").innerHTML = html + `<button class="btn btn-ghost btn-sm" id="printExpenseSubItemsBtn" style="margin-top:10px;">طباعة التقرير</button>`;
+  // the screen: one line per sub-item (category, sub-item, total, arrow); the count and the voucher numbers open under the line;
+  // the print keeps the full table
+  const nosOf = g=> g.nos.length ? g.nos.slice().sort((a,b)=>a-b).join("، ") : "—";
+  let body = "";
+  cats.forEach(c=>{
+    const lines = list.filter(g=>g.catLabel===c);
+    lines.forEach(g=> body += `<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td>${esc(g.catLabel)}</td><td>${esc(g.subLabel)}</td><td class="debt-desk">${g.count}</td><td class="amt-cell">${fmtSar(g.total)} ﷼</td><td class="debt-desk" style="text-align:right;"><span dir="ltr">${nosOf(g)}</span></td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="6"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`عدد المصروفات: ${g.count}`, `أرقام سندات الصرف: ${nosOf(g)}`])}</div></td></tr>`);
+    if(lines.length>1) body += `<tr class="line-desk-none" style="font-weight:700;background:var(--surface2);"><td colspan="2">مجموع ${esc(c)}</td><td class="debt-desk">${lines.reduce((a,g)=>a+g.count,0)}</td><td class="amt-cell">${fmtSar(lines.reduce((a,g)=>a+g.total,0))} ﷼</td><td class="debt-desk"></td><td class="debt-arrow"></td></tr>`;
+  });
+  if(!list.length) body += `<tr><td colspan="6" style="text-align:center;">لا يوجد</td></tr>`;
+  else body += `<tr class="line-desk-none" style="font-weight:800;border-top:2px solid var(--border);"><td colspan="2">الإجمالي</td><td class="debt-desk">${grandCount}</td><td class="amt-cell">${fmtSar(grandTotal)} ﷼</td><td class="debt-desk"></td><td class="debt-arrow"></td></tr>`;
+  const screenTable = `<table class="exs-table"><thead><tr><th>التصنيف</th><th>البند الفرعي</th><th class="debt-desk">عدد المصروفات</th><th>الإجمالي</th><th class="debt-desk">أرقام سندات الصرف</th><th></th></tr></thead><tbody>${body}</tbody></table>`;
+  const screenHtml = html.replace(/<table>[\s\S]*?<\/table>/, `<div class="table-wrap">${screenTable}</div>`);
+  $("expenseSubItemsReportView").innerHTML = screenHtml + `<button class="btn btn-ghost btn-sm" id="printExpenseSubItemsBtn" style="margin-top:10px;">طباعة التقرير</button>`;
   $("printExpenseSubItemsBtn").addEventListener("click", ()=>{ printHtml(html); });
 }
 // every expense on its own line, in date order, with who/where/why — then a per-category total
@@ -1081,7 +1095,14 @@ function showExpenseDetailReport(fCat, fSub, includeOther){
       `</tbody><tfoot><tr style="font-weight:700;"><td>الإجمالي</td><td>${rows.length}</td><td>${fmtSar(total)} ﷼</td></tr></tfoot></table>`;
   }
   html += `<p class="sub" style="margin-top:6px;">لا يدخل في هذا التقرير: الرواتب والسلف، والمشتريات، وسداد الموردين والدائنين، والتحويلات بين الصناديق — لها تقاريرها الخاصة.</p>`;
-  $("expenseSubItemsReportView").innerHTML = `<div class="table-wrap">${html}</div><button class="btn btn-ghost btn-sm" id="printExpenseSubItemsBtn" style="margin-top:10px;">طباعة التقرير</button>`;
+  // the screen: the title and totals sit on the page, each table in its own card; the period never splits
+  const periodText = periodLabel("expSub");
+  let screenOut = html.split(periodText).join(`<span style="white-space:nowrap;">${periodText}</span>`);
+  screenOut = screenOut.replace(/<h2>/, '<h2 style="display:block;font-size:15px;line-height:1.6;">').split('<table style="max-width:520px;">').join('<table style="width:100%;">');
+  screenOut = screenOut.replace(/<table[\s\S]*?<\/table>/g, t=>`<div class="table-wrap">${t}</div>`);
+  $("expenseSubItemsReportView").innerHTML = screenOut + `<button class="btn btn-ghost btn-sm" id="printExpenseSubItemsBtn" style="margin-top:10px;">طباعة التقرير</button>`;
+  // the screen's detail table: one line per expense (date, voucher, amount, arrow); the print keeps the full table
+  linifyTable($("expenseSubItemsReportView").querySelector("table"));
   $("printExpenseSubItemsBtn").addEventListener("click", ()=>{ printHtml(html); });
 }
 // a ready (or stuck) thobe gets the pick-up reminder; one still in production gets where it stands
