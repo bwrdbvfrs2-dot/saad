@@ -1151,7 +1151,8 @@ function renderCustomerDebts(){
       openings.map(c=>`<tr><td>دين سابق (مستفيد ${c.code})</td><td>${esc(customerDisplayName(c))}</td><td>${esc(c.mobile)}</td><td>${c.openingDebtDate||"—"}</td><td>${openingDebtRemaining(c).toFixed(0)} ريال</td></tr>`).join("") +
       debts.map(inv=>`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${esc(inv.customerMobile||"—")}</td><td>${inv.date}</td><td>${invoiceRemaining(inv).toFixed(0)} ريال</td></tr>`).join("") +
       `</tbody></table>`;
-    printHtml(html);
+    const printable = document.createElement("div"); printable.innerHTML = html; decorateRiyalIn(printable); // same symbol on paper
+    printHtml(printable.innerHTML);
   };
 }
 // a printed receipt (سند قبض) for a debt payment: who paid, for what, the debt before, this amount and
