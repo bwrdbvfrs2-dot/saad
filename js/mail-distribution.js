@@ -901,7 +901,9 @@ function renderDashboardKPIs(){
     kpiCard("c-sales","banknote","مبيعات اليوم (المقبوض)", salesToday.toFixed(0)+" ﷼") +
     kpiCard("c-sales","receipt","إجمالي فواتير اليوم", fmtSar(invoicedToday)+" ﷼") +
     kpiCard("c-count","file-text","فواتير اليوم", `${todaysInvoices.length} فاتورة`, `${garmentsToday} ثوب`+(todaysSalesInvoices.length?` · ${todaysSalesInvoices.length} مبيعات`:"")) +
-    kpiCard("c-due","wallet","مبالغ مستحقة", totalDue.toFixed(0)+" ﷼") +
+    (()=>{ const b = shopBalancesSummary();
+      const sub = `مسلّم وما تسدد ${fmtSar(b.customers+b.credit)} (داخل) · تحت التفصيل ${fmtSar(b.inProgress)} (داخل) · ديون سابقة ${fmtSar(b.opening)} (مو داخل) · الفرق عن بطاقة الديون ${fmtSar(b.opening-b.inProgress)}`;
+      return kpiCard("c-due","wallet","مبالغ مستحقة", totalDue.toFixed(0)+" ﷼", sub); })() +
     kpiCard("c-progress","loader","قيد التنفيذ", `${inProgressCount} ثوب`) +
     capacityKpi(garmentsNotSewnCount()) +
     kpiCard("c-ready","check-circle-2","جاهز ما انسلّم (كل الأشهر)", `${readyAll.length} ثوب`, (readyPrev?`منها ${readyPrev} من أشهر سابقة · `:"")+"اضغط للقائمة والتذكير", {onclick:"openReadyUndeliveredList()", title:"اضغط للقائمة مع إرسال تذكير"}) +

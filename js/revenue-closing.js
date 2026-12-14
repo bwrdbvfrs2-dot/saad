@@ -687,8 +687,8 @@ function renderSensitiveBalanceCards(){
     <div class="stat-card cost"${click("owedByShop")}><div class="lbl">الديون اللي على المحل</div><div class="val">${fmtSar(b.owedByShop)} ﷼</div>
       ${line("للموردين", b.suppliers)}${line("للدائنين", b.creditors)}${hint}</div>
     <div class="stat-card sales"${click("owedToShop")}><div class="lbl">الديون اللي للمحل (على المستفيدين)</div><div class="val">${fmtSar(b.owedToShop)} ﷼</div>
-      ${line("فواتير مسلّمة وما تسددت", b.customers)}${line("ثياب مسلّمة بالآجل", b.credit)}${line("ديون سابقة (قبل النظام)", b.opening)}
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;">غير داخل فيها: باقي فواتير لسا ما انسلّمت ${fmtSar(b.inProgress)} ﷼</div>${hint}</div>
+      ${line("مسلّم وما تسدد — داخل", b.customers+b.credit)}${line("ديون سابقة — داخل", b.opening)}${line("تحت التفصيل — مو داخل", b.inProgress)}
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">داخلة: المسلّم وما تسدد + الديون السابقة. مو داخلة: تحت التفصيل. الفرق عن بطاقة المستحق: ${fmtSar(b.opening-b.inProgress)} ﷼</div>${hint}</div>
     <div class="stat-card" style="border-color:var(--gold-soft);cursor:pointer;" onclick="showSensitiveDetail('wages')" title="اضغط عشان تشوف من وين جا الرقم"><div class="lbl">الأجور المستحقة للموظفين</div><div class="val" style="color:var(--gold-soft);">${fmtSar(b.wagesDue)} ﷼</div>
       ${line("من أشهر مقفلة", b.wagesDue)}${line(`متوقعة لـ${monthDisplay(state.settings.currentMonth)}`, b.wagesThisMonth)}
       ${b.wagesAdvanced>0.01?line("سلف زيادة (على الموظفين)", b.wagesAdvanced):""}${hint}</div>
