@@ -809,9 +809,10 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 /* purchases list: number, supplier, total and the arrow on the phone; the rest and the buttons open under the line */
 @media (max-width:600px){
   .pur-table{table-layout:fixed;width:100%;min-width:0;}
-  .pur-table th,.pur-table td{white-space:normal;}
-  .pur-table th:nth-child(1),.pur-table td:nth-child(1){width:22%;}
-  .pur-table th:nth-child(4),.pur-table td:nth-child(4){width:42%;}
+  .pur-table td{white-space:normal;}
+  .pur-table th{white-space:nowrap;}
+  .pur-table th:nth-child(1),.pur-table td:nth-child(1){width:26%;}
+  .pur-table th:nth-child(4),.pur-table td:nth-child(4){width:38%;}
   .pur-table th:nth-child(7),.pur-table td:nth-child(7){width:26%;}
   .pur-table th:last-child,.pur-table td:last-child{width:10%;text-align:end;}
 }

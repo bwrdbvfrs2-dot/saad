@@ -194,7 +194,7 @@ function buildCuttingCardHtml(inv, gIdx){
     : esc(g.fabricType||"—");
   // what the customer still owes on the whole invoice (all its thobes), as of printing
   const remainingAmt = Math.max(0, invoiceRemaining(inv));
-  const remainingLine = `${remainingAmt.toFixed(0)} ﷼`;   // the remaining only — the total isn't shown to everyone who handles the card
+  const remainingLine = `${fmtSar(remainingAmt)} ﷼`;   // the remaining only — the total isn't shown to everyone who handles the card
   const PHONE_ICON = `<svg viewBox="0 0 24 24" width="24" height="24"><rect x="6" y="2" width="12" height="20" rx="2.2" fill="none" stroke="#333" stroke-width="1.4"/><line x1="10" y1="19" x2="14" y2="19" stroke="#333" stroke-width="1.4"/></svg>`;
   const WALLET_ICON = `<svg viewBox="0 0 24 24" width="24" height="24"><rect x="2" y="6" width="20" height="14" rx="2" fill="none" stroke="#333" stroke-width="1.4"/><path d="M2 10h20" stroke="#333" stroke-width="1.4"/><circle cx="17" cy="14" r="1.3" fill="#333"/></svg>`;
   // left-column identification boxes: type image + label + (optional) linked measurements
