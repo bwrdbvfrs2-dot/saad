@@ -173,14 +173,19 @@ async function loadAndRenderAuditLog(){
     if(userFilter) rows = rows.filter(r=>r.username===userFilter);
     if(fromFilter) rows = rows.filter(r=>(r.clientDate||"")>=fromFilter);
     if(!rows.length){ el.innerHTML = `<p class="sub">ما فيه سجلات مطابقة.</p>`; return; }
-    el.innerHTML = rows.map(r=>{
-      const when = r.timestamp && r.timestamp.toDate ? r.timestamp.toDate().toLocaleString("ar-SA") : (r.clientDate||"—");
-      return `<div class="garment-card">
-        <span class="tag">${esc(AUDIT_ACTION_LABELS[r.action]||r.action)}</span>
-        <p style="margin:6px 0;font-weight:700;">${esc(describeAuditEntry(r))}</p>
-        <p class="sub" style="font-size:11.5px;margin:0;">بواسطة ${esc(r.username||"—")} — ${when}</p>
-      </div>`;
-    }).join("");
+    el.innerHTML = `<div class="table-wrap"><table class="aud-table lin-table"><thead><tr><th>الوقت</th><th>الحساب</th><th>العملية</th><th class="debt-desk">التفاصيل</th><th></th></tr></thead><tbody>${
+      rows.map(r=>{
+      const when = r.timestamp && r.timestamp.toDate ? dateTimeLabel(r.timestamp.toDate().toISOString()) : (r.clientDate||"—");
+      const desc = describeAuditEntry(r);
+      return `<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)">
+        <td style="white-space:nowrap;font-size:12px;padding-inline-end:10px;">${ltrDates(when)}</td>
+        <td>${esc(r.username||"—")}</td>
+        <td style="white-space:nowrap;"><span class="badge" style="background:var(--surface3);border-color:var(--border);color:inherit;">${esc(AUDIT_ACTION_LABELS[r.action]||r.action)}</span></td>
+        <td class="debt-desk" style="font-size:12px;">${esc(desc)}</td>
+        <td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([esc(desc)])}</div></td></tr>`;
+      }).join("")
+    }</tbody></table></div>`;
   }catch(e){
     el.innerHTML = `<p class="sub">تعذّر تحميل السجل: ${esc(e.message||"خطأ غير معروف")}</p>`;
   }
@@ -198,12 +203,14 @@ async function loadAndRenderWriteLog(){
     const snap = await WRITE_LOG_COL.orderBy("at","desc").limit(150).get();
     if(snap.empty){ el.innerHTML = `<p class="sub">ما فيه سجلات بعد — يبدأ التسجيل بعد نشر قواعد الحماية الجديدة.</p>`; return; }
     const part = p=>{ const m = /^(\w+)(.*)$/.exec(p); return m ? (WRITE_LOG_PART_LABELS[m[1]]||m[1]) + m[2] : p; };
-    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>#</th><th>الوقت</th><th>الحساب</th><th>وش سوّى</th></tr></thead><tbody>${
+    el.innerHTML = `<div class="table-wrap"><table class="wlog-table lin-table"><thead><tr><th class="debt-desk">#</th><th>الوقت</th><th>الحساب</th><th class="debt-desk">وش سوّى</th><th></th></tr></thead><tbody>${
       snap.docs.map(d=>{ const r=d.data(); const when = r.at && r.at.toDate ? r.at.toDate().toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh", dateStyle:"short", timeStyle:"short"}) : "—";
         // entries from the first version listed raw part names; newer ones say what was done
         const what = r.side ? (r.changed||[]).join("، ") : (r.changed||[]).map(part).join("، ");
-        const alongside = r.side && r.side.length ? `<div class="sub" style="font-size:10.5px;margin-top:2px;">ومعها: ${esc(r.side.join("، "))}</div>` : "";
-        return `<tr><td>${esc(String(r.rev))}</td><td style="white-space:nowrap;">${when}</td><td>${esc(r.username||"—")}</td><td style="font-size:12px;"><b>${esc(what||"—")}</b>${alongside}</td></tr>`; }).join("")
+        const alongside = r.side && r.side.length ? `ومعها: ${r.side.join("، ")}` : "";
+        const detail = [`#: ${String(r.rev)}`, `وش سوّى: ${what||"—"}`].concat(alongside?[alongside]:[]);
+        return `<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td class="debt-desk">${esc(String(r.rev))}</td><td style="white-space:nowrap;">${when}</td><td>${esc(r.username||"—")}</td><td class="debt-desk" style="font-size:12px;"><b>${esc(what||"—")}</b>${alongside?`<div class="sub" style="font-size:10.5px;margin-top:2px;">${esc(alongside)}</div>`:""}</td><td class="debt-arrow">›</td></tr>
+        <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack(detail.map(x=>esc(x)))}</div></td></tr>`; }).join("")
     }</tbody></table></div>`;
   }catch(e){
     el.innerHTML = `<p class="sub">تعذّر تحميل السجل: ${esc(e.message||"خطأ غير معروف")}</p>`;

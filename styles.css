@@ -981,3 +981,16 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 }
 /* the facts under a line read from the right on the phone */
 .fact-line{text-align:right;}
+
+/* سجل التدقيق والحفظ: سطر لكل عملية، والتفاصيل تنفتح عند الضغط */
+@media (max-width:600px){
+  .aud-table, .wlog-table{table-layout:fixed;width:100%;}
+  .aud-table thead th:nth-child(1){width:40%;}
+  .aud-table thead th:nth-child(2){width:20%;}
+  .aud-table thead th:nth-child(3){width:30%;}
+  .aud-table thead th:nth-child(5){width:10%;padding:0;}
+  .wlog-table thead th:nth-child(2){width:55%;}
+  .wlog-table thead th:nth-child(3){width:35%;}
+  .wlog-table thead th:nth-child(5){width:10%;padding:0;}
+  .aud-table td, .wlog-table td{white-space:normal;}
+}
