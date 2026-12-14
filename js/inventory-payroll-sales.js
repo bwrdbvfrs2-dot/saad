@@ -2062,7 +2062,19 @@ function showSalesRankingReport(){
   dormant.forEach(r=> html+=`<tr><td>${r.card.name}</td><td>${typeLbl(r.card.type)}</td><td>${r.card.active?"نشط":"متوقف"}</td></tr>`);
   if(!dormant.length) html+=`<tr><td colspan="3" style="text-align:center;">ما فيه أصناف خاملة — كل الأصناف عليها مبيعات</td></tr>`;
   html += `</tbody></table>`;
-  $("salesRankingView").innerHTML = html + `<button class="btn btn-ghost btn-sm" id="printSalesRankingBtn" style="margin-top:10px;">طباعة</button>`;
+  // the screen: one line per item (name, quantity, arrow); the type and the revenue open under the line on the phone.
+  // the print keeps the full tables (html above)
+  const rankLine = r=>`<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td>${esc(r.card.name)}</td><td class="debt-desk">${typeLbl(r.card.type)}</td><td>${r.qty.toFixed(1)} ${unitOf(r.card)}</td><td class="amt-cell">${fmtSar(r.revenue)} ﷼</td><td class="debt-arrow">›</td></tr>
+    <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`النوع: ${typeLbl(r.card.type)}`])}</div></td></tr>`;
+  const rankHead = `<thead><tr><th>الصنف</th><th class="debt-desk">النوع</th><th>الكمية المباعة</th><th>الإيراد</th><th></th></tr></thead>`;
+  const topScreen = sold.slice(0,10).map(rankLine).join("") || `<tr><td colspan="5" style="text-align:center;">ما فيه مبيعات مسجّلة بعد</td></tr>`;
+  const lowScreen = sold.slice(-10).reverse().map(rankLine).join("") || `<tr><td colspan="5" style="text-align:center;">لا يوجد</td></tr>`;
+  const dormScreen = dormant.map(r=>`<tr><td>${esc(r.card.name)}</td><td>${typeLbl(r.card.type)}</td><td>${r.card.active?"نشط":"متوقف"}</td></tr>`).join("") || `<tr><td colspan="3" style="text-align:center;">ما فيه أصناف خاملة — كل الأصناف عليها مبيعات</td></tr>`;
+  const screen = `<h2>تقرير الأصناف الأكثر والأقل مبيعاً</h2>`
+    + `<h3 style="margin:14px 0 8px;font-size:14px;">الأكثر مبيعاً (أعلى 10)</h3><div class="table-wrap"><table class="rank-table">${rankHead}<tbody>${topScreen}</tbody></table></div>`
+    + `<h3 style="margin:18px 0 8px;font-size:14px;">الأقل مبيعاً (أدنى 10، ولها مبيعات فعلاً)</h3><div class="table-wrap"><table class="rank-table">${rankHead}<tbody>${lowScreen}</tbody></table></div>`
+    + `<h3 style="margin:18px 0 8px;font-size:14px;">الأصناف الخاملة (ما لها أي مبيعات إطلاقاً)</h3><div class="table-wrap"><table class="dorm-table"><thead><tr><th>الصنف</th><th>النوع</th><th>الحالة</th></tr></thead><tbody>${dormScreen}</tbody></table></div>`;
+  $("salesRankingView").innerHTML = screen + `<button class="btn btn-ghost btn-sm" id="printSalesRankingBtn" style="margin-top:10px;">طباعة</button>`;
   $("printSalesRankingBtn").addEventListener("click", ()=>{ printHtml(html); });
 }
 function showStockReport(){

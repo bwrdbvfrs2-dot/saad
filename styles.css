@@ -936,3 +936,20 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
   .avg-table th:nth-child(4),.avg-table td:nth-child(4){width:30%;white-space:nowrap;}
   .avg-table th:last-child,.avg-table td:last-child{width:10%;text-align:end;}
 }
+/* best and slowest sellers: name, quantity and arrow on the phone; the type and revenue open under the line; dormant items keep their three columns */
+@media (max-width:600px){
+  .rank-table,.dorm-table{table-layout:fixed;width:100%;min-width:0;}
+  .rank-table td,.dorm-table td{white-space:normal;}
+  .rank-table th,.dorm-table th{white-space:nowrap;}
+  .rank-table th:nth-child(1),.rank-table td:nth-child(1){width:38%;}
+  .rank-table th:nth-child(3),.rank-table td:nth-child(3){width:26%;white-space:nowrap;}
+  .rank-table th:nth-child(4),.rank-table td:nth-child(4){width:26%;white-space:nowrap;}
+  .rank-table th:last-child,.rank-table td:last-child{width:10%;text-align:end;}
+  .dorm-table th:nth-child(1),.dorm-table td:nth-child(1){width:40%;}
+  .dorm-table th:nth-child(2),.dorm-table td:nth-child(2){width:30%;}
+  .dorm-table th:nth-child(3),.dorm-table td:nth-child(3){width:30%;}
+}
+/* on the computer a line with nothing to open takes no space for its arrow */
+@media (min-width:601px){ tr.line-desk-none > td.debt-arrow{width:0 !important;min-width:0 !important;padding:0 !important;border:0 !important;font-size:0 !important;overflow:hidden;} }
+/* on the computer a line with nothing to open does not react to a press: no hover, no highlight, no detail */
+@media (min-width:601px){ tr.line-desk-none{pointer-events:none;cursor:default;} }
