@@ -1035,3 +1035,9 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
   .g-grid > .field > label, .g-grid .g-embro-wrap > .field > label{white-space:nowrap;}
   .g-grid input:not([type=checkbox]), .g-grid select{width:100%;min-width:0;}
 }
+#customerReportView{scroll-margin-top:90px;}
+/* اختيار الصندوق: الأزرار جنب بعض أفقياً على الكمبيوتر */
+.box-seg{flex-direction:row;}
+.box-seg > button{width:auto;flex:0 0 auto;}
+.row-3 > .field:has(> #boxStmtBox){grid-column:1/-1;}
+.box-seg button[hidden]{display:none !important;}
