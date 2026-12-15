@@ -1868,7 +1868,9 @@ function enhanceBoxButtons(){
       // the statement picker hides boxes of people no longer on the team and boxes with no movement;
       // they gather behind one "صناديق أخرى" button
       const hideSet = sel.id==="boxStmtBox" ? statementHiddenBoxIds() : new Set();
-      const chip = o=>`<button type="button" data-v="${esc(o.value)}"${hideSet.has(o.value)?" hidden class=\"box-hid\"":""}><i>${boxButtonIcon(o.textContent, o.value)}</i><span>${esc(o.textContent)}</span></button>`;
+      // in the statement picker each box shows the amount it holds (the same figure as the boxes page)
+      const boxLabel = o=>{ if(sel.id!=="boxStmtBox") return esc(o.textContent); const b = findCashBox(o.value); return esc(o.textContent) + (b ? ` — ${fmtSar(boxTotal(b))} ﷼` : ""); };
+      const chip = o=>`<button type="button" data-v="${esc(o.value)}"${hideSet.has(o.value)?" hidden class=\"box-hid\"":""}><i>${boxButtonIcon(o.textContent, o.value)}</i><span>${boxLabel(o)}</span></button>`;
       const nHid = opts.filter(o=>hideSet.has(o.value)).length;
       seg.innerHTML = opts.map(chip).join("") + (nHid ? `<button type="button" class="box-more-btn"><i>🗂</i><span>صناديق أخرى (${nHid})</span></button>` : "");
       const more = seg.querySelector(".box-more-btn");
