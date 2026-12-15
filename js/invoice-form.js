@@ -702,7 +702,7 @@ function renderGarmentFields(prefill=null){
         <div class="field"><label>الفئة</label>
           <select class="g-category">${BODY_CATEGORIES.map(c=>`<option value="${c}" ${c===g.category?"selected":""}>${c}</option>`).join("")}</select>
         </div>
-        <div class="field"><label>سعر البيع (ريال)</label><input type="number" class="g-price" min="0" placeholder="0" value="${g.price?g.price:""}"></div>
+        <div class="field"><label>سعر البيع (${sarSymbolSvg()})</label><input type="number" class="g-price" min="0" placeholder="0" value="${g.price?g.price:""}"></div>
         <div class="field"><label>الكمية المستهلكة (${unitLabel()})</label><input type="number" class="g-qty" min="0" step="0.1" value="${g.qtyUsed?g.qtyUsed:""}"></div>
         <div class="field g-embro-check"><label>&nbsp;</label><label class="embro-toggle"><input type="checkbox" class="g-hasEmbro" ${g.hasEmbroidery?"checked":""}><span>تطريز</span></label></div>
         <div class="g-embro-wrap" style="display:contents;">

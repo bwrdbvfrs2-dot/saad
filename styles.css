@@ -997,3 +997,41 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 
 /* صيانة خارجية: البطاقة تنفتح بالضغط تحت السطر، والتاريخ على سطر واحد */
 @media (max-width:600px){ .rep-table td{white-space:normal;} .rep-table td:first-child{white-space:nowrap;} }
+
+/* فاتورة جديدة: مربعات كل صف بنفس الارتفاع، والعناوين تكمل سطرين بدون ما تنزل المربعات */
+.g-grid > .field > label{min-height:34px;display:flex;align-items:flex-end;line-height:1.3;font-size:12px;}
+.g-grid input:not([type=checkbox]), .g-grid select{height:44px;box-sizing:border-box;}
+.g-grid .g-fabric input::placeholder{font-size:12px;}
+@media (max-width:600px){
+  .g-grid{grid-template-columns:1fr 1fr;align-items:start;}
+  .g-grid .g-embro-check{grid-column:1/-1;}
+  .g-grid .g-embro-check > label:first-child{display:none;}
+  .g-grid .g-total-cell{grid-column:1/-1;}
+}
+@media (min-width:601px){ .g-grid .g-fabric{grid-column:2 / -1;} }
+@media (min-width:601px){ .g-grid{grid-template-columns:52px repeat(7,minmax(0,1fr));} .g-grid .g-embro-check{grid-column:auto;} }
+@media (min-width:601px){ .g-grid{grid-template-columns:52px minmax(84px,1.2fr) minmax(0,1fr) minmax(0,1fr) auto minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);} }
+@media (min-width:601px){
+  .g-grid{grid-template-columns:minmax(90px,1.3fr) minmax(0,1fr) minmax(0,1fr) auto minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);}
+  .g-grid .g-no{grid-column:1/-1;padding-top:0;}
+  .g-grid .g-fabric{grid-column:1/-1;}
+}
+/* فاتورة جديدة: العناوين سطر واحد، والكمية بعرض كامل على الجوال */
+@media (min-width:601px){
+  .g-grid{grid-template-columns:minmax(90px,1.2fr) minmax(0,1fr) minmax(150px,1.4fr) auto minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);}
+  .g-grid .field:has(> .g-qty) > label{white-space:nowrap;}
+  .inv-disc-grid > .field:has(#directDiscountLabel){grid-column:1/-1;}
+  #directDiscountLabel{white-space:nowrap;}
+}
+@media (max-width:600px){ .g-grid .field:has(> .g-qty){grid-column:1/-1;} }
+/* فاتورة جديدة (الكمبيوتر): الثوب على ثلاث صفوف — القماش كامل، ثم الفئة وسعر البيع والكمية بالثلث، ثم التطريز وسعره ورقمه وإجمالي الثوب بالربع */
+@media (min-width:601px){
+  .g-grid{grid-template-columns:repeat(12,minmax(0,1fr));gap:6px 12px;}
+  .g-grid .g-no{grid-column:1/-1;padding-top:0;}
+  .g-grid .g-fabric{grid-column:1/-1;}
+  .g-grid .field:has(> .g-category), .g-grid .field:has(> .g-price), .g-grid .field:has(> .g-qty){grid-column:span 4;}
+  .g-grid .g-embro-check, .g-grid .g-embro-wrap > .field, .g-grid .g-total-cell{grid-column:span 3;}
+  .g-grid .g-embro-check > label:first-child{display:block;}
+  .g-grid > .field > label, .g-grid .g-embro-wrap > .field > label{white-space:nowrap;}
+  .g-grid input:not([type=checkbox]), .g-grid select{width:100%;min-width:0;}
+}
