@@ -173,14 +173,19 @@ async function loadAndRenderAuditLog(){
     if(userFilter) rows = rows.filter(r=>r.username===userFilter);
     if(fromFilter) rows = rows.filter(r=>(r.clientDate||"")>=fromFilter);
     if(!rows.length){ el.innerHTML = `<p class="sub">ما فيه سجلات مطابقة.</p>`; return; }
-    el.innerHTML = rows.map(r=>{
-      const when = r.timestamp && r.timestamp.toDate ? r.timestamp.toDate().toLocaleString("ar-SA") : (r.clientDate||"—");
-      return `<div class="garment-card">
-        <span class="tag">${esc(AUDIT_ACTION_LABELS[r.action]||r.action)}</span>
-        <p style="margin:6px 0;font-weight:700;">${esc(describeAuditEntry(r))}</p>
-        <p class="sub" style="font-size:11.5px;margin:0;">بواسطة ${esc(r.username||"—")} — ${when}</p>
-      </div>`;
-    }).join("");
+    el.innerHTML = `<div class="table-wrap"><table class="aud-table lin-table"><thead><tr><th>الوقت</th><th>الحساب</th><th>العملية</th><th class="debt-desk">التفاصيل</th><th></th></tr></thead><tbody>${
+      rows.map(r=>{
+      const when = r.timestamp && r.timestamp.toDate ? dateTimeLabel(r.timestamp.toDate().toISOString()) : (r.clientDate||"—");
+      const desc = describeAuditEntry(r);
+      return `<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)">
+        <td style="white-space:nowrap;font-size:12px;padding-inline-end:10px;">${ltrDates(when)}</td>
+        <td>${esc(r.username||"—")}</td>
+        <td style="white-space:nowrap;"><span class="badge" style="background:var(--surface3);border-color:var(--border);color:inherit;">${esc(AUDIT_ACTION_LABELS[r.action]||r.action)}</span></td>
+        <td class="debt-desk" style="font-size:12px;">${esc(desc)}</td>
+        <td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([esc(desc)])}</div></td></tr>`;
+      }).join("")
+    }</tbody></table></div>`;
   }catch(e){
     el.innerHTML = `<p class="sub">تعذّر تحميل السجل: ${esc(e.message||"خطأ غير معروف")}</p>`;
   }
@@ -198,12 +203,14 @@ async function loadAndRenderWriteLog(){
     const snap = await WRITE_LOG_COL.orderBy("at","desc").limit(150).get();
     if(snap.empty){ el.innerHTML = `<p class="sub">ما فيه سجلات بعد — يبدأ التسجيل بعد نشر قواعد الحماية الجديدة.</p>`; return; }
     const part = p=>{ const m = /^(\w+)(.*)$/.exec(p); return m ? (WRITE_LOG_PART_LABELS[m[1]]||m[1]) + m[2] : p; };
-    el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>#</th><th>الوقت</th><th>الحساب</th><th>وش سوّى</th></tr></thead><tbody>${
+    el.innerHTML = `<div class="table-wrap"><table class="wlog-table lin-table"><thead><tr><th class="debt-desk">#</th><th>الوقت</th><th>الحساب</th><th class="debt-desk">وش سوّى</th><th></th></tr></thead><tbody>${
       snap.docs.map(d=>{ const r=d.data(); const when = r.at && r.at.toDate ? r.at.toDate().toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh", dateStyle:"short", timeStyle:"short"}) : "—";
         // entries from the first version listed raw part names; newer ones say what was done
         const what = r.side ? (r.changed||[]).join("، ") : (r.changed||[]).map(part).join("، ");
-        const alongside = r.side && r.side.length ? `<div class="sub" style="font-size:10.5px;margin-top:2px;">ومعها: ${esc(r.side.join("، "))}</div>` : "";
-        return `<tr><td>${esc(String(r.rev))}</td><td style="white-space:nowrap;">${when}</td><td>${esc(r.username||"—")}</td><td style="font-size:12px;"><b>${esc(what||"—")}</b>${alongside}</td></tr>`; }).join("")
+        const alongside = r.side && r.side.length ? `ومعها: ${r.side.join("، ")}` : "";
+        const detail = [`#: ${String(r.rev)}`, `وش سوّى: ${what||"—"}`].concat(alongside?[alongside]:[]);
+        return `<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td class="debt-desk">${esc(String(r.rev))}</td><td style="white-space:nowrap;">${when}</td><td>${esc(r.username||"—")}</td><td class="debt-desk" style="font-size:12px;"><b>${esc(what||"—")}</b>${alongside?`<div class="sub" style="font-size:10.5px;margin-top:2px;">${esc(alongside)}</div>`:""}</td><td class="debt-arrow">›</td></tr>
+        <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack(detail.map(x=>esc(x)))}</div></td></tr>`; }).join("")
     }</tbody></table></div>`;
   }catch(e){
     el.innerHTML = `<p class="sub">تعذّر تحميل السجل: ${esc(e.message||"خطأ غير معروف")}</p>`;
@@ -795,8 +802,14 @@ function renderStuckInvoicesReportInto(targetId){
   const table = (rows, emptyMsg)=>{
     if(!rows.length) return `<p class="sub">${emptyMsg}</p>`;
     const total = rows.reduce((a,r)=>a+r.remaining,0);
+    // one row per invoice: its earliest ready thobe sets the dates, the remaining money is the invoice's total
+    const invRows = groupRowsByInvoice(rows).map(({inv,items})=>({
+      inv, count: items.length,
+      g: items.map(x=>x.g).sort((a,b)=>(a.readyDate||"").localeCompare(b.readyDate||""))[0],
+      remaining: items.reduce((a,x)=>a+x.remaining,0)
+    }));
     return `<div class="table-wrap"><table><thead><tr><th>فاتورة</th><th>المستفيد</th><th>تاريخ الجاهزية</th><th>أيام من الجاهزية</th><th>يتحوّل للبيع بعد</th><th>المتبقي</th><th></th></tr></thead><tbody>
-      ${rows.map(({inv,g,daysOverdue,remaining})=>`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")} ${inv.customerMobile?`<a href="${waLink(inv.customerMobile)}" target="_blank" class="icon-btn" title="فتح واتساب"><i data-lucide="message-circle"></i></a>`:""}</td><td>${g.readyDate}</td><td style="color:var(--loss);font-weight:700;">${daysSinceDate(g.readyDate)} يوم</td><td>${Math.max(0, readyToSaleDays()-daysSinceDate(g.readyDate))} يوم</td><td>${fmtSar(remaining)} ﷼</td><td><button class="btn btn-ghost btn-sm" onclick="switchTab('distribution'); setTimeout(()=>openDistributionInvoiceByNumber('${inv.number.replace(/'/g,"\\'")}'),150);">↩ فتح للتسوية</button></td></tr>`).join("")}
+      ${invRows.map(({inv,g,remaining,count})=>`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}${count>1?` <span class="sub">(${count} ثياب)</span>`:""} ${inv.customerMobile?`<a href="${waLink(inv.customerMobile)}" target="_blank" class="icon-btn" title="فتح واتساب"><i data-lucide="message-circle"></i></a>`:""}</td><td>${g.readyDate}</td><td style="color:var(--loss);font-weight:700;">${daysSinceDate(g.readyDate)} يوم</td><td>${Math.max(0, readyToSaleDays()-daysSinceDate(g.readyDate))} يوم</td><td>${fmtSar(remaining)} ﷼</td><td><button class="btn btn-ghost btn-sm" onclick="switchTab('distribution'); setTimeout(()=>openDistributionInvoiceByNumber('${inv.number.replace(/'/g,"\\'")}'),150);">↩ فتح للتسوية</button></td></tr>`).join("")}
     </tbody></table></div>
     <p style="margin-top:8px;font-weight:700;">إجمالي: ${rows.length} ثوب متعثر — ${total.toFixed(0)} ﷼ متبقي</p>`;
   };
@@ -1069,6 +1082,8 @@ function buildDebtReminderMessage(inv){
 function openingDebtCustomers(){
   return state.customers.filter(c=>openingDebtRemaining(c)>0.01).sort((a,b)=>openingDebtRemaining(b)-openingDebtRemaining(a));
 }
+// one line per debt; its details (payments, the settle form, actions) open under the line and close again
+window.toggleDebtRow = row=>{ const detail = row.nextElementSibling; if(!detail) return; const open = detail.style.display==='none'; detail.style.display = open ? '' : 'none'; row.classList.toggle('open', open); const a = row.querySelector('.debt-arrow'); if(a) a.textContent = open ? '⌄' : '›'; };
 function renderCustomerDebts(){
   const el = $("customerDebtsList");
   const debts = customerDebtInvoices();
@@ -1076,12 +1091,15 @@ function renderCustomerDebts(){
   const isAdmin = currentUser && currentUser.role==="مدير";
   if(!debts.length && !openings.length){ el.innerHTML = emptyStateHtml("wallet","ما فيه مديونيات حالياً."); return; }
   const totalOwed = debts.reduce((a,inv)=>a+invoiceRemaining(inv),0) + openings.reduce((a,c)=>a+openingDebtRemaining(c),0);
-  el.innerHTML = `<p class="sub" style="margin-bottom:10px;">عدد المديونيات: <b>${debts.length+openings.length}</b> — إجمالي المتبقي: <b style="color:var(--loss);">${totalOwed.toFixed(0)} ﷼</b></p>` +
-    openings.map(c=>{
+  const money = n=> n.toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2});
+  el.innerHTML = `<div class="debt-summary"><div class="stat-card"><div class="lbl">إجمالي المتبقي</div><div class="val" style="color:var(--loss);">${money(totalOwed)} ﷼</div></div><div class="stat-card"><div class="lbl">عدد المديونيات</div><div class="val">${debts.length+openings.length}</div></div></div>` +
+    `<div class="table-wrap"><table class="debt-table"><thead><tr><th>المستفيد</th><th>الفاتورة / نوع الدين</th><th class="debt-desk">الجوال</th><th class="debt-desk">التاريخ</th><th>المتبقي</th><th></th></tr></thead>` + openings.map(c=>{
       const remaining = openingDebtRemaining(c);
-      return `<div class="garment-card">
-        <span class="tag">دين سابق — مستفيد ${c.code} — ${esc(customerDisplayName(c))}</span>
-        <p class="sub" style="margin:6px 0;">الجوال: ${esc(c.mobile)} — سُجّل بتاريخ ${c.openingDebtDate||"—"} بمبلغ ${(c.openingDebt||0).toFixed(0)} ﷼${c.openingDebtNote?` — ${esc(c.openingDebtNote)}`:""}</p>
+      return `<tbody class="debt-group">
+        <tr class="debt-line" onclick="toggleDebtRow(this)"><td>${esc(customerDisplayName(c))} <span class="sub">${esc(c.code)}</span></td><td>دين سابق</td><td class="debt-desk">${esc(c.mobile||"—")}</td><td class="debt-desk">${c.openingDebtDate||"—"}</td><td style="color:var(--loss);font-weight:700;">${fmtSar(remaining)} ﷼</td><td class="debt-arrow">›</td></tr>
+        <tr class="debt-detail" style="display:none;"><td colspan="6"><div class="debt-body">
+        <p class="sub" style="margin:6px 0;">الجوال: ${esc(c.mobile)}</p>
+        <p class="sub" style="margin:6px 0;">سُجّل بتاريخ ${c.openingDebtDate||"—"} بمبلغ ${(c.openingDebt||0).toFixed(0)} ﷼${c.openingDebtNote?` — ${esc(c.openingDebtNote)}`:""}</p>
         <p style="font-weight:700;color:var(--loss);margin:6px 0;">المبلغ المتبقي: ${fmtSar(remaining)} ﷼</p>
         ${openingDebtPaymentsOf(c).length ? `<details style="margin:6px 0;"><summary class="sub" style="cursor:pointer;">سدادات سابقة (${openingDebtPaymentsOf(c).length}) — اضغط للطباعة</summary>
           <div style="margin-top:6px;">${openingDebtPaymentsOf(c).map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--row-line);">
@@ -1108,12 +1126,14 @@ function renderCustomerDebts(){
           <button class="btn btn-ghost btn-sm" onclick="writeOffOpeningDebt('${c.id}')">إتلاف الدين</button>
           <button class="btn btn-danger btn-sm" onclick="deleteOpeningDebt('${c.id}')">حذف الدين</button>
         </div>` : ""}
-      </div>`;
+        </div></td></tr>
+      </tbody>`;
     }).join("") +
     debts.map(inv=>{
       const remaining = invoiceRemaining(inv);
-      return `<div class="garment-card">
-        <span class="tag">فاتورة ${esc(inv.number)} — ${esc(inv.customerName||"—")}</span>
+      return `<tbody class="debt-group">
+        <tr class="debt-line" onclick="toggleDebtRow(this)"><td>${esc(inv.customerName||"—")}</td><td>فاتورة ${esc(inv.number)}</td><td class="debt-desk">${esc(inv.customerMobile||"—")}</td><td class="debt-desk">${inv.date}</td><td style="color:var(--loss);font-weight:700;">${fmtSar(remaining)} ﷼</td><td class="debt-arrow">›</td></tr>
+        <tr class="debt-detail" style="display:none;"><td colspan="6"><div class="debt-body">
         <p class="sub" style="margin:6px 0;">الجوال: ${esc(inv.customerMobile||"—")} — التاريخ: ${inv.date}</p>
         <p style="font-weight:700;color:var(--loss);margin:6px 0;">المبلغ المتبقي: ${fmtSar(remaining)} ﷼</p>
         <div class="row-2">
@@ -1128,18 +1148,19 @@ function renderCustomerDebts(){
         <p class="sub" style="margin:0 0 6px;font-weight:700;">إجراءات المدير</p>
         <div class="field" style="margin-bottom:0;"><label>سبب الإتلاف</label><input type="text" class="debt-inv-writeoff-reason" data-inv="${inv.id}" placeholder="مثلاً: المستفيد ما رجع / دين ميؤوس منه"></div>
         <div class="actions-row" style="margin-top:8px;"><button class="btn btn-danger btn-sm" onclick="writeOffInvoiceDebt('${inv.id}')">إتلاف الدين</button></div>` : ""}
-      </div>`;
+        </div></td></tr>
+      </tbody>`;
     }).join("") +
-    `<div class="actions-row" style="margin-top:10px;"><button class="btn btn-ghost btn-sm" id="printCustomerDebtsBtn">طباعة / حفظ PDF</button></div>`;
-  const printBtn = $("printCustomerDebtsBtn");
-  if(printBtn) printBtn.addEventListener("click", ()=>{
-    const html = `<h2>مديونيات المستفيدين — ${todayStr()}</h2><p>عدد المديونيات: ${debts.length+openings.length} — إجمالي المتبقي: ${totalOwed.toFixed(0)} ريال</p>
+    `</table></div>`;
+  window.printCustomerDebts = ()=>{
+    const html = `<h2>مديونيات المستفيدين — ${todayStr()}</h2><p>عدد المديونيات: ${debts.length+openings.length} — إجمالي المتبقي: ${fmtSar(totalOwed)} ريال</p>
       <table style="width:100%;border-collapse:collapse;"><thead><tr><th>رقم الفاتورة</th><th>المستفيد</th><th>الجوال</th><th>التاريخ</th><th>المبلغ المتبقي</th></tr></thead><tbody>` +
-      openings.map(c=>`<tr><td>دين سابق (مستفيد ${c.code})</td><td>${esc(customerDisplayName(c))}</td><td>${esc(c.mobile)}</td><td>${c.openingDebtDate||"—"}</td><td>${openingDebtRemaining(c).toFixed(0)} ريال</td></tr>`).join("") +
-      debts.map(inv=>`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${esc(inv.customerMobile||"—")}</td><td>${inv.date}</td><td>${invoiceRemaining(inv).toFixed(0)} ريال</td></tr>`).join("") +
+      openings.map(c=>`<tr><td>دين سابق (مستفيد ${c.code})</td><td>${esc(customerDisplayName(c))}</td><td>${esc(c.mobile)}</td><td>${c.openingDebtDate||"—"}</td><td>${fmtSar(openingDebtRemaining(c))} ريال</td></tr>`).join("") +
+      debts.map(inv=>`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${esc(inv.customerMobile||"—")}</td><td>${inv.date}</td><td>${fmtSar(invoiceRemaining(inv))} ريال</td></tr>`).join("") +
       `</tbody></table>`;
-    printHtml(html);
-  });
+    const printable = document.createElement("div"); printable.innerHTML = html; decorateRiyalIn(printable); // same symbol on paper
+    printHtml(printable.innerHTML);
+  };
 }
 // a printed receipt (سند قبض) for a debt payment: who paid, for what, the debt before, this amount and
 // what's left — handed to the customer, with room for both signatures

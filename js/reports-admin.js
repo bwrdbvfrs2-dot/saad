@@ -160,15 +160,23 @@ function renderCustomers(){
     const cust = findCustomerByMobile(c.mobile);
     const individual = cust ? cust.individuals.find(i=>i.name===c.name) : null;
     const displayCode = individual ? individual.subCode : (cust ? cust.code : "—");
-    let loyaltyCell;
+    // the column shows the tier (or VIP) only; the points and the VIP switch open under the line
+    let tierCell, loyaltyDetail;
     if(cust && cust.vip){
-      loyaltyCell = isAdmin ? `<label style="display:flex;align-items:center;gap:4px;font-size:12px;">VIP <input type="checkbox" class="cust-vip-toggle" data-mobile="${c.mobile}" checked></label>` : `VIP`;
+      tierCell = "VIP";
+      loyaltyDetail = isAdmin ? `<label style="display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;">VIP <input type="checkbox" class="cust-vip-toggle" data-mobile="${c.mobile}" checked></label>` : `VIP`;
     } else {
       const tier = customerTier(c.mobile);
       const pts = cust ? (cust.loyaltyPoints||0) : 0;
-      loyaltyCell = `${tierLabel(tier)}<br><span class="sub">${pts} نقطة</span>${isAdmin?`<br><label style="display:flex;align-items:center;gap:4px;font-size:11px;"><input type="checkbox" class="cust-vip-toggle" data-mobile="${c.mobile}"> اجعله VIP</label>`:""}`;
+      tierCell = tierLabel(tier);
+      loyaltyDetail = `${pts} نقطة${isAdmin?` <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;margin-inline-start:8px;"><input type="checkbox" class="cust-vip-toggle" data-mobile="${c.mobile}"> اجعله VIP</label>`:""}`;
     }
-    html.push(`<tr><td>${esc(displayCode)}</td><td>${esc(c.name)} ${c.mobile?`<a href="${waLink(c.mobile)}" target="_blank" class="icon-btn" title="فتح واتساب"><i data-lucide="message-circle"></i></a>`:""}</td><td>${esc(c.mobile)}</td><td>${c.lastDate||"—"}</td><td>${c.count}</td><td>${loyaltyCell}</td><td><button class="btn btn-ghost btn-sm" onclick="showCustomerReport('${c.mobile}','${esc(c.name).replace(/'/g,"\\'")}')">تقرير المستفيد</button> ${waBtn}</td></tr>`);
+    // one line per customer (code, name, invoices, arrow); the mobile, last invoice and loyalty show under the line on the phone,
+    // and the report / WhatsApp buttons show under it on both screens
+    const reportBtn = `<button class="btn btn-ghost btn-sm" onclick="showCustomerReport('${c.mobile}','${esc(c.name).replace(/'/g,"\\'")}')">تقرير المستفيد</button>`;
+    const waIcon = c.mobile ? `<a href="${waLink(c.mobile)}" target="_blank" class="icon-btn" title="فتح واتساب"><i data-lucide="message-circle"></i></a>` : "";
+    html.push(`<tr class="debt-line" onclick="toggleDebtRow(this)"><td class="cust-code">${esc(displayCode)}</td><td>${esc(c.name)}</td><td class="debt-desk">${esc(c.mobile)}</td><td class="debt-desk">${c.lastDate||"—"}</td><td>${c.count}</td><td class="debt-desk">${tierCell}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail" style="display:none;"><td colspan="7"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`الجوال: ${esc(c.mobile)}`, `آخر فاتورة: ${c.lastDate||"—"}`, `الولاء: ${tierCell}`])}</div><div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([loyaltyDetail])}</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${reportBtn}${waIcon}${waBtn}</div></td></tr>`);
   });
   tbody.innerHTML = html.join("");
   document.querySelectorAll(".cust-vip-toggle").forEach(cb=> cb.addEventListener("change", ()=>{
@@ -295,6 +303,7 @@ function renderDailyPreview(){
       <div class="report-card"><div class="st">كاش / شبكة / خصم اليوم</div><div class="amt" style="font-size:13px;">${r.cash.toFixed(0)} / ${r.network.toFixed(0)} / ${r.discount.toFixed(0)} ﷼</div></div>
     </div>`;
   $("dailyReportView").innerHTML = buildDailyReportHtml(day, r);
+  linifyDailyTables($("dailyReportView"));
   if($("dailyWaTo")){ const cur=$("dailyWaTo").value; $("dailyWaTo").innerHTML = reportRecipientOptions(); $("dailyWaTo").value = cur; }
   const searchInp = $("dailyReceiptSearchInput");
   if(searchInp) searchInp.addEventListener("input", ()=>{
@@ -378,6 +387,76 @@ function dailySection(title, headers, rows, opts={}){
     <h3 class="dr-title">${title}<span class="dr-count">${rows.length}</span></h3>
     <table class="dr-table"${opts.id?` id="${opts.id}"`:""}><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody>${opts.foot?`<tfoot><tr>${opts.foot}</tr></tfoot>`:""}</table>
   </section>`;
+}
+// on the screen, each section's table shows its key columns and the rest opens under the line.
+// the key columns are the first, the second and the column that carries the section's total (so the total always shows
+// under its own column on the phone); a total that sits under a hidden column opens under the footer.
+// the printed report, the picture sent to WhatsApp and the text keep the full tables
+function linifyDailyTables(root){
+  if(!root) return;
+  root.querySelectorAll("section.dr-section table.dr-table").forEach(linifyTable);
+}
+// one table turned into lines (the same rules for any screen table)
+function linifyTable(table){
+  if(!table) return;
+  const phone = window.matchMedia("(max-width:600px)").matches;
+  (function(table){
+    const head = table.querySelector("thead tr"); if(!head) return;
+    const heads = [...head.children].map(th=>th.textContent.trim());
+    const n = heads.length; if(n<=3 || table.dataset.linified) return;
+    const tf = table.querySelector("tfoot tr");
+    // footer cells mapped to their real columns (a cell with colspan covers several)
+    const foot = [];
+    if(tf){ let col=0; [...tf.children].forEach(td=>{ const span=parseInt(td.getAttribute("colspan")||"1",10); foot.push({col, html: td.innerHTML.trim(), cls: td.className}); col+=span; }); }
+    const footAt = i => { const f = foot.find(x=>x.col===i); return f && f.html && f.html.replace(/<[^>]*>/g,"").trim() ? f : null; };
+    const amtRe = /الإجمالي|المبلغ|الصافي|كاش|شبكة|خصم|المتبقي|المسترد|سعر الثوب|السعر|الأجرة/;
+    const withTotal = [...Array(n).keys()].filter(i=> i>1 && footAt(i));
+    let amt = withTotal.find(i=> amtRe.test(heads[i]));
+    if(amt===undefined) amt = withTotal[0];
+    if(amt===undefined) amt = [...Array(n).keys()].find(i=> i>1 && amtRe.test(heads[i]));
+    const visible = [0, 1, amt].filter((v,i,a)=> v!==undefined && v>=0 && v<n && a.indexOf(v)===i).slice(0,3);
+    const hiddenIdx = [...Array(n).keys()].filter(i=>!visible.includes(i));
+    [...head.children].forEach((th,i)=>{ if(!visible.includes(i)) th.classList.add("debt-desk"); });
+    head.insertAdjacentHTML("beforeend", "<th></th>");
+    const tb = table.querySelector("tbody");
+    const rows = [...tb.querySelectorAll(":scope > tr")].filter(tr=>tr.children.length===n);
+    rows.forEach(tr=>{
+      const cells = [...tr.children];
+      const detail = hiddenIdx.map(i=>`${heads[i]}: ${ltrDates(cells[i].innerHTML.trim()||"—")}`);
+      cells.forEach((td,i)=>{ if(!visible.includes(i)) td.classList.add("debt-desk"); });
+      tr.classList.add("debt-line", "line-desk-none");
+      tr.setAttribute("onclick","toggleDebtRow(this)");
+      tr.insertAdjacentHTML("beforeend", '<td class="debt-arrow">›</td>');
+      const d = document.createElement("tr");
+      d.className = "debt-detail line-desk-none"; d.style.display = "none";
+      d.innerHTML = `<td colspan="${n+1}"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack(detail)}</div></td>`;
+      tr.after(d);
+    });
+    if(tf){
+      const newCells = [...Array(n).keys()].map(i=>{ const f = foot.find(x=>x.col===i); return `<td class="${f&&f.cls?f.cls:""}${visible.includes(i)?"":" debt-desk"}">${f?f.html:""}</td>`; });
+      tf.innerHTML = newCells.join("") + '<td class="debt-arrow"></td>';
+      tf.classList.add("line-desk-none");
+      // the totals on the phone stay on one line
+      [...tf.children].forEach((td,i)=>{ if(visible.includes(i)) td.style.whiteSpace="nowrap"; });
+      // a total under a hidden column shows under the footer on the phone
+      const hiddenTotals = hiddenIdx.map(i=>({i, f:footAt(i)})).filter(x=>x.f).map(x=>`${heads[x.i]}: ${x.f.html}`);
+      if(hiddenTotals.length){
+        const fd = document.createElement("tr");
+        fd.className = "debt-detail line-desk-none";
+        fd.innerHTML = `<td colspan="${n+1}"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack(hiddenTotals)}</div></td>`;
+        tf.after(fd);
+      }
+    }
+    table.dataset.linified = "1";
+    table.classList.add("lin-table");
+    if(phone){
+      const amtW = visible.length>2 ? 20 : 0, firstW = visible.length>2 ? 28 : 40, midW = visible.length>2 ? 42 : 60;
+      [...head.children].forEach((th,i)=>{ if(i===n) th.style.width="10%"; else if(i===0) th.style.width=firstW+"%"; else if(i===amt) th.style.width=amtW+"%"; else if(visible.includes(i)) th.style.width=midW+"%"; });
+      // a visible amount never breaks onto two lines
+      if(amt!==undefined && amt>=0) [...tb.querySelectorAll(":scope > tr")].forEach(tr=>{ const td=tr.children[amt]; if(td) td.style.whiteSpace="nowrap"; });
+      table.style.tableLayout = "fixed"; table.style.width = "100%";
+    }
+  })(table);
 }
 function buildDailyReportHtml(day, r, username){
   const sar = n=> `${fmtSar(n||0)} ﷼`;
@@ -585,6 +664,7 @@ function renderMyDaily(){
       <div class="report-card"><div class="st">استلم كاش / شبكة</div><div class="amt" style="font-size:13px;">${r.cash.toFixed(0)} / ${r.network.toFixed(0)} ﷼</div></div>
     </div>`;
   $("myDailyView").innerHTML = buildDailyReportHtml(day, r, who);
+  linifyDailyTables($("myDailyView"));
   if($("myDailyWaTo")){ const cur=$("myDailyWaTo").value; $("myDailyWaTo").innerHTML = reportRecipientOptions(); $("myDailyWaTo").value = cur; }
 }
 function printMyDaily(){
@@ -597,6 +677,7 @@ function printDaily(){
   const html = buildDailyReportHtml(day, r);
   $("dailyReportView").innerHTML = html;
   printHtml(html, {noBrowserHeaders:true});
+  linifyDailyTables($("dailyReportView"));
 }
 function findMissingReceiptInvoices(){
   const rows=[];
@@ -609,8 +690,10 @@ function findMissingReceiptInvoices(){
   if(!rows.length){
     html = `<p class="sub" style="margin-top:10px;">ما فيه دفعات ناقصة رقم سند.</p>`;
   } else {
-    html = `<div class="table-wrap" style="margin-top:10px;"><table><thead><tr><th>رقم الفاتورة</th><th>المستفيد</th><th>تاريخ الدفعة</th><th>كاش</th><th>شبكة</th></tr></thead><tbody>`;
-    rows.forEach(({inv,p})=> html+=`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${p.date||"—"}</td><td>${(p.cash||0).toFixed(0)} ﷼</td><td>${(p.network||0).toFixed(0)} ﷼</td></tr>`);
+    // one line per payment: invoice and customer on the line; date and amounts in the details on the phone
+    html = `<div class="table-wrap" style="margin-top:10px;"><table class="msr-table lin-table"><thead><tr><th>رقم الفاتورة</th><th>المستفيد</th><th class="debt-desk">تاريخ الدفعة</th><th class="debt-desk">كاش</th><th class="debt-desk">شبكة</th><th></th></tr></thead><tbody>`;
+    rows.forEach(({inv,p})=> html+=`<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td class="debt-desk">${ltrDates(p.date||"—")}</td><td class="debt-desk amt-cell">${(p.cash||0).toFixed(0)} ﷼</td><td class="debt-desk amt-cell">${(p.network||0).toFixed(0)} ﷼</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="6"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`تاريخ الدفعة: ${p.date||"—"}`, `كاش: ${(p.cash||0).toFixed(0)} ﷼`, `شبكة: ${(p.network||0).toFixed(0)} ﷼`])}</div></td></tr>`);
     html += `</tbody></table></div>`;
   }
   $("missingReceiptView").innerHTML = html;
@@ -882,7 +965,14 @@ function showGarmentInventory(){
   // on screen each thobe not yet delivered/cancelled gets a WhatsApp reminder icon; the printed copy doesn't
   const screenHtml = html.replace(/<!--wa:(\d+)-->/g, (m,i)=>{ const {inv,g} = rows[+i];
     return inv.customerMobile && g.status!=="تسليم" && g.status!=="ملغي" ? ` <a href="${waLink(inv.customerMobile, undeliveredWaMessage(inv, g))}" target="_blank" class="icon-btn" title="إرسال تذكير واتساب"><i data-lucide="message-circle"></i></a>` : ""; });
-  $("garmentInventoryView").innerHTML = `<div class="table-wrap">${screenHtml}</div><button class="btn btn-ghost btn-sm" id="printGarmentInventoryBtn" style="margin-top:10px;">طباعة الجرد</button>`;
+  // the screen: the title and headings sit on the page, each table in its own card; the period never splits
+  const periodText = periodLabel("garmInv");
+  let screenOut = screenHtml.split(periodText).join(`<span style="white-space:nowrap;">${periodText}</span>`);
+  screenOut = screenOut.replace(/<h2>/, '<h2 style="display:block;font-size:15px;line-height:1.6;">').replace('<table class="garm-inv-summary" style="max-width:520px;">', '<table class="garm-inv-summary" style="width:100%;">');
+  screenOut = screenOut.replace(/<table[\s\S]*?<\/table>/g, t=>`<div class="table-wrap">${t}</div>`);
+  $("garmentInventoryView").innerHTML = `${screenOut}<button class="btn btn-ghost btn-sm" id="printGarmentInventoryBtn" style="margin-top:10px;">طباعة الجرد</button>`;
+  // the screen's detail table: one line per thobe; the print keeps the full table (html above)
+  linifyTable($("garmentInventoryView").querySelector("table:not(.garm-inv-summary)"));
   refreshLucideIcons();
   $("printGarmentInventoryBtn").addEventListener("click", ()=>{ printHtml(html.replace(/<!--wa:\d+-->/g, "")); });
 }
@@ -899,7 +989,13 @@ function showNoFabricWageReport(){
   rows.forEach(({inv,g})=> html+=`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${esc(inv.customerMobile||"—")}</td><td>${esc(g.tailor||"—")}</td><td>${fmtSar(garmentNetSalePrice(g, inv))} ﷼</td><td>${STATUSES.find(s=>s.v===g.status)?.label||g.status}</td><td>${monthDisplay(inv.originMonth)}</td></tr>`);
   if(!rows.length) html+=`<tr><td colspan="7" style="text-align:center;">لا يوجد</td></tr>`;
   html += `</tbody></table>`;
-  $("noFabricWageView").innerHTML = html + `<button class="btn btn-ghost btn-sm" id="printNoFabricWageBtn" style="margin-top:10px;">طباعة التقرير</button>`;
+  // the screen: the title and totals on the page, the table in its own card with one line per thobe; the print keeps the full table
+  const periodText = periodLabel("noFabricWage");
+  let screenOut = html.split(periodText).join(`<span style="white-space:nowrap;">${periodText}</span>`);
+  screenOut = screenOut.replace(/<h2>/, '<h2 style="display:block;font-size:15px;line-height:1.6;">').replace(/<table[\s\S]*?<\/table>/, t=>`<div class="table-wrap">${t}</div>`);
+  $("noFabricWageView").innerHTML = screenOut + `<button class="btn btn-ghost btn-sm" id="printNoFabricWageBtn" style="margin-top:10px;">طباعة التقرير</button>`;
+  linifyTable($("noFabricWageView").querySelector("table"));
+  refreshLucideIcons();
   $("printNoFabricWageBtn").addEventListener("click", ()=>{ printHtml(html); });
 }
 // every money-out that counts as an expense, as {cat, sub, amount, date}: recorded expenses, plus (optional)
@@ -964,7 +1060,21 @@ function showExpenseSubItemsReport(){
   else html+=`<tr style="font-weight:800;border-top:2px solid var(--border);"><td colspan="2">الإجمالي</td><td>${grandCount}</td><td>${fmtSar(grandTotal)} ﷼</td><td></td></tr>`;
   html += `</tbody></table>`;
   html += `<p class="sub" style="margin-top:6px;">لا يدخل في هذا التقرير: الرواتب والسلف، والمشتريات، وسداد الموردين والدائنين، والتحويلات بين الصناديق — لها تقاريرها الخاصة.</p>`;
-  $("expenseSubItemsReportView").innerHTML = html + `<button class="btn btn-ghost btn-sm" id="printExpenseSubItemsBtn" style="margin-top:10px;">طباعة التقرير</button>`;
+  // the screen: one line per sub-item (category, sub-item, total, arrow); the count and the voucher numbers open under the line;
+  // the print keeps the full table
+  const nosOf = g=> g.nos.length ? g.nos.slice().sort((a,b)=>a-b).join("، ") : "—";
+  let body = "";
+  cats.forEach(c=>{
+    const lines = list.filter(g=>g.catLabel===c);
+    lines.forEach(g=> body += `<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td>${esc(g.catLabel)}</td><td>${esc(g.subLabel)}</td><td class="debt-desk">${g.count}</td><td class="amt-cell">${fmtSar(g.total)} ﷼</td><td class="debt-desk" style="text-align:right;"><span dir="ltr">${nosOf(g)}</span></td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="6"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`عدد المصروفات: ${g.count}`, `أرقام سندات الصرف: ${nosOf(g)}`])}</div></td></tr>`);
+    if(lines.length>1) body += `<tr class="line-desk-none" style="font-weight:700;background:var(--surface2);"><td colspan="2">مجموع ${esc(c)}</td><td class="debt-desk">${lines.reduce((a,g)=>a+g.count,0)}</td><td class="amt-cell">${fmtSar(lines.reduce((a,g)=>a+g.total,0))} ﷼</td><td class="debt-desk"></td><td class="debt-arrow"></td></tr>`;
+  });
+  if(!list.length) body += `<tr><td colspan="6" style="text-align:center;">لا يوجد</td></tr>`;
+  else body += `<tr class="line-desk-none" style="font-weight:800;border-top:2px solid var(--border);"><td colspan="2">الإجمالي</td><td class="debt-desk">${grandCount}</td><td class="amt-cell">${fmtSar(grandTotal)} ﷼</td><td class="debt-desk"></td><td class="debt-arrow"></td></tr>`;
+  const screenTable = `<table class="exs-table"><thead><tr><th>التصنيف</th><th>البند الفرعي</th><th class="debt-desk">عدد المصروفات</th><th>الإجمالي</th><th class="debt-desk">أرقام سندات الصرف</th><th></th></tr></thead><tbody>${body}</tbody></table>`;
+  const screenHtml = html.replace(/<table>[\s\S]*?<\/table>/, `<div class="table-wrap">${screenTable}</div>`);
+  $("expenseSubItemsReportView").innerHTML = screenHtml + `<button class="btn btn-ghost btn-sm" id="printExpenseSubItemsBtn" style="margin-top:10px;">طباعة التقرير</button>`;
   $("printExpenseSubItemsBtn").addEventListener("click", ()=>{ printHtml(html); });
 }
 // every expense on its own line, in date order, with who/where/why — then a per-category total
@@ -987,7 +1097,14 @@ function showExpenseDetailReport(fCat, fSub, includeOther){
       `</tbody><tfoot><tr style="font-weight:700;"><td>الإجمالي</td><td>${rows.length}</td><td>${fmtSar(total)} ﷼</td></tr></tfoot></table>`;
   }
   html += `<p class="sub" style="margin-top:6px;">لا يدخل في هذا التقرير: الرواتب والسلف، والمشتريات، وسداد الموردين والدائنين، والتحويلات بين الصناديق — لها تقاريرها الخاصة.</p>`;
-  $("expenseSubItemsReportView").innerHTML = `<div class="table-wrap">${html}</div><button class="btn btn-ghost btn-sm" id="printExpenseSubItemsBtn" style="margin-top:10px;">طباعة التقرير</button>`;
+  // the screen: the title and totals sit on the page, each table in its own card; the period never splits
+  const periodText = periodLabel("expSub");
+  let screenOut = html.split(periodText).join(`<span style="white-space:nowrap;">${periodText}</span>`);
+  screenOut = screenOut.replace(/<h2>/, '<h2 style="display:block;font-size:15px;line-height:1.6;">').split('<table style="max-width:520px;">').join('<table style="width:100%;">');
+  screenOut = screenOut.replace(/<table[\s\S]*?<\/table>/g, t=>`<div class="table-wrap">${t}</div>`);
+  $("expenseSubItemsReportView").innerHTML = screenOut + `<button class="btn btn-ghost btn-sm" id="printExpenseSubItemsBtn" style="margin-top:10px;">طباعة التقرير</button>`;
+  // the screen's detail table: one line per expense (date, voucher, amount, arrow); the print keeps the full table
+  linifyTable($("expenseSubItemsReportView").querySelector("table"));
   $("printExpenseSubItemsBtn").addEventListener("click", ()=>{ printHtml(html); });
 }
 // a ready (or stuck) thobe gets the pick-up reminder; one still in production gets where it stands
@@ -1020,7 +1137,13 @@ function printUndelivered(){
   window.undelPageGo = d=>{ window.undelPageIdx = (window.undelPageIdx||0)+d; printUndelivered(); };
   const pager = pages>1 ? `<div style="display:flex;gap:8px;align-items:center;margin-top:8px;"><button class="btn btn-ghost btn-sm" ${window.undelPageIdx<=0?"disabled":""} onclick="undelPageGo(-1)">السابق</button><span class="sub">صفحة ${window.undelPageIdx+1} من ${pages}</span><button class="btn btn-ghost btn-sm" ${window.undelPageIdx>=pages-1?"disabled":""} onclick="undelPageGo(1)">التالي</button></div>` : "";
   const html = head + table(false); // the printed copy has no WhatsApp icons
-  $("undeliveredReportView").innerHTML = `<div class="table-wrap">${head + table(true)}</div>${pager}<button class="btn btn-ghost btn-sm" id="printUndeliveredNowBtn" style="margin-top:10px;">طباعة</button>`;
+  // the screen: every garment on its own line (the invoice number is repeated on each line); the print keeps the full table
+  const screenRows = list=> list.map(r=> rowHtml(r, true)).join("");
+  // the title sits above the card; the period never splits onto two lines
+  const screenHead = `<h2 style="display:block;font-size:15px;line-height:1.6;">تقرير الثياب غير المسلّمة — <span style="white-space:nowrap;">${periodLabel("undel")}</span></h2>`;
+  const screenTable2 = `<table class="und-table"><thead><tr>${cols}</tr></thead><tbody>${rows.length ? screenRows(rows.slice(pageStart, pageStart+PER_PAGE)) : `<tr><td colspan="8">لا يوجد</td></tr>`}</tbody></table>`;
+  $("undeliveredReportView").innerHTML = `${screenHead}<div class="table-wrap">${screenTable2}</div><p>إجمالي: ${rows.length}</p>${pager}<button class="btn btn-ghost btn-sm" id="printUndeliveredNowBtn" style="margin-top:10px;">طباعة</button>`;
+  linifyTable($("undeliveredReportView").querySelector(".und-table"));
   refreshLucideIcons();
   $("printUndeliveredNowBtn").addEventListener("click", ()=>{ printHtml(html); });
 }
@@ -2085,10 +2208,11 @@ $("setWaPromo").addEventListener("input", ()=>{
   $("itemCardSearchInput").addEventListener("input", renderItemCards);
   $("submitBonusBtn").addEventListener("click", submitBonusOrDeduction);
   $("addSeasonBtn").addEventListener("click", addSeason);
-  const showTailorReport = ()=>{ $("tailorReportView").innerHTML = buildTailorMonthlyReport($("tailorReportSelect").value, $("tailorReportMonth").value || todayStr().slice(0,7)); };
+  // the screen: one line per invoice (number, customer, wage, arrow) with the dates and count under it; the print keeps the full table
+  const showTailorReport = ()=>{ $("tailorReportView").innerHTML = buildTailorMonthlyReport($("tailorReportSelect").value, $("tailorReportMonth").value || todayStr().slice(0,7)); linifyTable($("tailorReportView").querySelector("table")); };
   $("tailorReportSelect").addEventListener("change", showTailorReport);
   $("tailorReportMonth").addEventListener("change", showTailorReport);
-  $("printTailorReportBtn").addEventListener("click", ()=>{ showTailorReport(); printHtml(`<div style="direction:rtl;">${$("tailorReportView").innerHTML}</div>`); });
+  $("printTailorReportBtn").addEventListener("click", ()=>{ printHtml(`<div style="direction:rtl;">${buildTailorMonthlyReport($("tailorReportSelect").value, $("tailorReportMonth").value || todayStr().slice(0,7))}</div>`); });
   $("alterReportMonth").addEventListener("change", renderAlterationsMonthlyReport);
   $("rpSaveBtn").addEventListener("click", saveNewRepair);
   $("repairsSearch").addEventListener("input", renderRepairsList);

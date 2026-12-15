@@ -119,7 +119,8 @@ function renderItemCards(){
   const hiddenStopped = query ? 0 : state.itemCards.length - filtered.length;
   const stoppedNote = hiddenStopped ? `<p class="sub" style="margin-top:8px;">فيه ${hiddenStopped} ${hiddenStopped===1?"صنف متوقف":"أصناف متوقفة"} (موقوفة أو متلفة) — ابحث باسمها لعرضها.</p>` : "";
   if(!filtered.length){ el.innerHTML = (query ? `<p class="sub">ما فيه أصناف مطابقة لبحثك.</p>` : `<p class="sub">كل الأصناف متوقفة.</p>`) + stoppedNote; return; }
-  el.innerHTML = filtered.map(c=>{
+  // one line per item (code, name, available, arrow); the card's fields and buttons open under the line
+  const rowsHtml = filtered.map(c=>{
     const avail = cardAvailableQty(c);
     const incomplete = isItemCardIncomplete(c);
     const expanded = isItemCardExpanded(c);
@@ -173,16 +174,22 @@ function renderItemCards(){
         <button class="btn btn-danger btn-sm" onclick="writeOffItemCard('${c.id}')">إتلاف الصنف</button>
         ${isAdmin ? `<button class="btn btn-danger btn-sm" onclick="deleteItemCard('${c.id}')">حذف الصنف</button>` : ""}
       </div>` : "";
-    return `<div class="garment-card">
-      <div class="ic-header" data-card="${c.id}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">
-        <span class="tag">#${c.code!==undefined?c.code:"—"} — ${esc(c.name)} — ${typeLabelAr}${originSeasonBadge}${c.active?"":" (متوقف)"}${incomplete?` — <b style="color:var(--loss);">بيانات ناقصة</b>`:""}</span>
-        <i data-lucide="${expanded?"chevron-up":"chevron-down"}" style="flex-shrink:0;"></i>
-      </div>
-      <p class="sub" style="margin:6px 0;">التكلفة الحالية: ${c.currentCost.toFixed(2)} ريال / ${c.type==="fabric"?unitLabel():"قطعة"} — المتاح: ${avail.toFixed(1)} ${c.type==="fabric"?unitLabel():"قطعة"}${c.reservedQty?` (محجوز: ${c.reservedQty.toFixed(1)})`:""} — إجمالي القيمة: <b>${(avail*(c.currentCost||0)).toFixed(2)} ريال</b></p>
-      ${avail<=0 ? `<p style="color:var(--loss);font-weight:700;margin:4px 0;">المخزون منتهٍ أو سالب</p>` : (c.minStock>0 && avail<c.minStock) ? `<p style="color:var(--loss);font-weight:700;margin:4px 0;">تحت الحد الأدنى (${c.minStock} ${c.type==="fabric"?unitLabel():"قطعة"})</p>` : ""}
-      ${bodyHtml}
-    </div>`;
-  }).join("") + stoppedNote + `<div id="itemStatementView" style="margin-top:14px;"></div>`;
+    const unitTxt = c.type==="fabric"?unitLabel():"قطعة";
+    const stockWarn = avail<=0 ? `المخزون منتهٍ أو سالب` : (c.minStock>0 && avail<c.minStock) ? `تحت الحد الأدنى (${c.minStock} ${unitTxt})` : "";
+    const statusTxt = [typeLabelAr+originSeasonBadge+(c.active?"":" (متوقف)"), incomplete?`<b style="color:var(--loss);">بيانات ناقصة</b>`:"", stockWarn?`<b style="color:var(--loss);">${stockWarn}</b>`:""].filter(Boolean).join(" — ");
+    return `<tbody class="debt-group">
+      <tr class="debt-line ic-header" data-card="${c.id}">
+        <td>#${c.code!==undefined?c.code:"—"}</td>
+        <td><b>${esc(c.name)}</b></td>
+        <td class="debt-desk amt-cell">${c.currentCost.toFixed(2)} ريال / ${unitTxt}</td>
+        <td class="ic-avail">${avail.toFixed(1)} ${unitTxt}</td>
+        <td class="debt-desk amt-cell"><b>${(avail*(c.currentCost||0)).toFixed(2)} ريال</b></td>
+        <td class="debt-arrow">${expanded?"⌄":"›"}</td>
+      </tr>
+      ${expanded ? `<tr class="debt-detail"><td colspan="6"><p class="debt-phone-only sub" style="margin:0 0 8px;">التكلفة الحالية: ${c.currentCost.toFixed(2)} ريال / ${unitTxt} — إجمالي القيمة: <b>${(avail*(c.currentCost||0)).toFixed(2)} ريال</b></p><p class="sub" style="margin:0 0 8px;">${statusTxt}</p>${c.reservedQty?`<p class="sub" style="margin:0 0 8px;">المحجوز: ${c.reservedQty.toFixed(1)} ${unitTxt}</p>`:""}<div class="ic-detail">${bodyHtml}</div></td></tr>` : ""}
+    </tbody>`;
+  }).join("");
+  el.innerHTML = `<div class="table-wrap"><table class="ic-table"><thead><tr><th>#</th><th>الصنف</th><th class="debt-desk">التكلفة</th><th>المتاح</th><th class="debt-desk">إجمالي القيمة</th><th></th></tr></thead>${rowsHtml}</table></div>` + stoppedNote + `<div id="itemStatementView" style="margin-top:14px;"></div>`;
   document.querySelectorAll(".card-opening").forEach(inp=> inp.addEventListener("change", async ()=>{
     const card = findItemCard(inp.dataset.card);
     const oldVal = card.openingBalance||0;
@@ -521,23 +528,18 @@ function renderSuppliers(){
   const paidOf = s=>(s.payments||[]).reduce((a,p)=>a+p.amount,0);
   const keys = [...owing.map(s=>s.id), ...(groupSettled.length ? ["__settled__"] : [])];
   if(!keys.includes(supSelectedKey)) supSelectedKey = keys[0] || null;
-  const chip = (key, icon, name, sub, status, on)=>`<button type="button" class="sup-chip${on?" on":""}" onclick="selectSupplierKey('${key}')">
-      <span class="sup-av">${icon}</span>
-      <span class="sup-txt"><b>${esc(name)}</b><small>${esc(sub)}</small></span>
-      <span class="sup-st">${status}</span></button>`;
-  const chips = owing.map(s=>{
-    const st = s.balance>0.005 ? `<span style="color:var(--loss);">● متبقي ${s.balance.toFixed(0)}</span>` : `<span style="color:var(--profit);">✓ مسدّد</span>`;
-    return chip(s.id, isRent(s) ? "🏠" : esc((s.name||"?").trim().charAt(0)), s.name, s.kind||"مورد", st, supSelectedKey===s.id);
-  }).join("")
-    + (groupSettled.length ? chip("__settled__", "✓", "المسدّدين بالكامل", `${groupSettled.length} — اضغط للعرض`, `<span style="color:var(--profit);">✓</span>`, supSelectedKey==="__settled__") : "");
-  let detail = "";
-  if(supSelectedKey==="__settled__"){
-    detail = `<div class="garment-card"><span class="tag">المسدّدين بالكامل (${groupSettled.length})</span>${groupSettled.map(s=>`<p class="sub" style="margin:6px 0;">${esc(s.name)} — ${esc(s.kind||"مورد")} — المسدّد: ${paidOf(s).toFixed(0)} ريال</p>`).join("")}</div>`;
-  } else {
-    const sel = state.suppliers.find(s=>s.id===supSelectedKey);
-    detail = sel ? cardOf(sel) : `<p class="sub">ما فيه موردين أو دائنين بعد.</p>`;
-  }
-  el.innerHTML = `<div class="sup-layout"><div class="sup-list">${chips}</div><div class="sup-detail">${detail}</div></div>`;
+  // one line per supplier (name, status, arrow); the card (payments, debts, forms) opens under the line
+  const rowFor = s=>{
+    const st = s.balance>0.005 ? `<span style="color:var(--loss);">● متبقي ${fmtSar(s.balance)} ﷼</span>` : `<span style="color:var(--profit);">✓ مسدّد</span>`;
+    return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td><b>${esc(s.name)}</b></td><td>${esc(s.kind||"مورد")}</td><td class="debt-desk">${esc(s.phone||"—")}</td><td>${st}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail" style="display:none;"><td colspan="5"><div class="sup-open">${cardOf(s)}</div></td></tr>`;
+  };
+  const groupRow = groupSettled.length ? `<tr class="debt-line" onclick="toggleDebtRow(this)"><td><b>المسدّدين بالكامل</b></td><td>—</td><td class="debt-desk">—</td><td><span style="color:var(--profit);">✓ ${groupSettled.length} ${groupSettled.length===1?"مورد":"موردين"}</span></td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail" style="display:none;"><td colspan="5"><div class="sup-open">${groupSettled.map(s=>`<p class="sub" style="margin:6px 0;">${esc(s.name)} — ${esc(s.kind||"مورد")} — المسدّد: ${paidOf(s).toFixed(0)} ريال</p>`).join("")}</div></td></tr>` : "";
+  const rows = owing.map(rowFor).join("") + groupRow;
+  el.innerHTML = (owing.length || groupSettled.length)
+    ? `<div class="table-wrap"><table class="sup-table"><thead><tr><th>الاسم</th><th>النوع</th><th class="debt-desk">الجوال</th><th>الحالة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : `<p class="sub">ما فيه موردين أو دائنين بعد.</p>`;
 }
 let supSelectedKey = null;
 function selectSupplierKey(key){ supSelectedKey = key; renderSuppliers(); }
@@ -1059,6 +1061,7 @@ function renderPurchases(){
   const groups = []; const byNo = {};
   state.purchases.forEach(p=>{ const k = String(p.invoiceNo); if(!byNo[k]){ byNo[k] = []; groups.push(byNo[k]); } byNo[k].push(p); });
   const isAdmin = currentUser && currentUser.role==="مدير";
+  // one line per purchase invoice (number, supplier, total, arrow); the rest and the buttons open under it
   tbody.innerHTML = groups.length ? groups.slice().reverse().map(lines=>{
     const p = lines[0];
     const sup = state.suppliers.find(s=>s.id===p.supplierId);
@@ -1066,9 +1069,12 @@ function renderPurchases(){
     const total = lines.reduce((a,x)=>a+x.total,0);
     const img = lines.find(x=>x.imageData);
     const locked = purchaseInvoiceLocked(lines);
-    return `<tr><td>${p.invoiceNo||"—"}${p.editedAt?`<br><span class="sub" style="font-size:10.5px;">معدّلة ${esc(p.editedAt)}</span>`:""}</td><td>${esc(p.supplierInvoiceNo||"—")}</td><td>${p.date}</td><td>${sup?esc(sup.name):"—"}</td>
-      <td>${lines.length>1?`<b>${lines.length} أصناف:</b> `:""}${names.join("، ")}</td><td>${lines.length>1?lines.map(x=>x.quantity).join(" + "):p.quantity}</td><td>${total.toFixed(0)} ﷼</td><td>${p.payStatus==="paid"?"مدفوعة":"آجلة"}</td>
-      <td style="white-space:nowrap;"><button class="icon-btn" onclick="printPurchaseInvoice('${p.id}')" title="طباعة"><i data-lucide="printer"></i></button>${img?`<button class="icon-btn" onclick="previewPurchaseImage('${img.id}')" title="معاينة صورة فاتورة المورد"><i data-lucide="eye"></i></button>`:""}${isAdmin?`<button class="icon-btn" onclick="startEditPurchase('${esc(String(p.invoiceNo))}')" title="${locked?esc(locked):"تعديل الفاتورة"}"${locked?' style="opacity:.4;"':""}><i data-lucide="pencil"></i></button>`:""}</td></tr>`;
+    const qtyTxt = lines.length>1 ? lines.map(x=>x.quantity).join(" + ") : p.quantity;
+    const statusTxt = p.payStatus==="paid" ? "مدفوعة" : "آجلة";
+    const buttons = `<button class="icon-btn" onclick="printPurchaseInvoice('${p.id}')" title="طباعة"><i data-lucide="printer"></i></button>${img?`<button class="icon-btn" onclick="previewPurchaseImage('${img.id}')" title="معاينة صورة فاتورة المورد"><i data-lucide="eye"></i></button>`:""}${isAdmin?`<button class="icon-btn" onclick="startEditPurchase('${esc(String(p.invoiceNo))}')" title="${locked?esc(locked):"تعديل الفاتورة"}"${locked?' style="opacity:.4;"':""}><i data-lucide="pencil"></i></button>`:""}`;
+    return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${p.invoiceNo||"—"}${p.editedAt?`<br><span class="sub" style="font-size:10.5px;">معدّلة ${esc(p.editedAt)}</span>`:""}</td><td class="debt-desk">${esc(p.supplierInvoiceNo||"—")}</td><td class="debt-desk">${p.date}</td><td>${sup?esc(sup.name):"—"}</td>
+      <td class="debt-desk">${lines.length>1?`<b>${lines.length} أصناف:</b> `:""}${names.join("، ")}</td><td class="debt-desk">${qtyTxt}</td><td class="amt-cell">${fmtSar(total)} ﷼</td><td class="debt-desk">${statusTxt}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail" style="display:none;"><td colspan="9"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`رقم فاتورة المورد: ${esc(p.supplierInvoiceNo||"—")}`, `التاريخ: ${p.date}`, `الأصناف: ${names.join("، ")}`, `الكمية: ${qtyTxt}`, `الحالة: ${statusTxt}`])}</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${buttons}</div></td></tr>`;
   }).join("") : `<tr><td colspan="9">${emptyStateHtml("shopping-cart","ما فيه مشتريات مسجّلة بعد.")}</td></tr>`;
   refreshLucideIcons();
 }
@@ -1296,41 +1302,56 @@ function renderEntitlementPreview(){
 // the employees as name buttons; picking one opens only his card and his statement below it
 let payrollSelectedUser = "";
 function selectPayrollUser(username){
-  payrollSelectedUser = username;
+  // tapping the open line again closes it
+  payrollSelectedUser = payrollSelectedUser===username ? "" : username;
   renderPayrollTab();
-  if($("empStmtUser")){ $("empStmtUser").value = username; $("empStmtFrom").value = ""; $("empStmtTo").value = ""; showEmployeeStatement(); }
-  const card = $("payrollList"); if(card) card.scrollIntoView({behavior:"smooth", block:"start"});
+  if(payrollSelectedUser && $("empStmtUser")){ $("empStmtUser").value = username; $("empStmtFrom").value = ""; $("empStmtTo").value = ""; showEmployeeStatement(); }
+  const card = $("payrollList"); if(card && payrollSelectedUser) card.scrollIntoView({behavior:"smooth", block:"start"});
 }
 function renderPayrollTab(){
   const el = $("payrollList");
   if(!el || !currentUser || currentUser.role!=="مدير") return;
   renderEmployeeStatementSelect();
   if(payrollSelectedUser && !state.users.some(u=>u.username===payrollSelectedUser)) payrollSelectedUser = "";
-  const chips = `<div class="payroll-chips">${state.users.map(u=>{ const bal = employeeBalance(u.username);
-    return `<button type="button" class="payroll-chip${u.username===payrollSelectedUser?" active":""}" onclick="selectPayrollUser('${u.username.replace(/\\/g,"\\\\").replace(/'/g,"\\'")}')">
-      <span class="pc-avatar">${esc((u.username||"?").trim().charAt(0).toUpperCase())}</span>
-      <span class="pc-text"><b>${esc(u.username)}</b><small>${esc(u.role)} — ${fmtSar(bal)} ﷼</small></span></button>`; }).join("")}</div>`;
+  // one line per employee (name, role, balance, arrow); tapping a line opens that employee's card under it
+  const userLine = u=>{
+    const bal = employeeBalance(u.username);
+    const open = u.username===payrollSelectedUser;
+    const uname = u.username.replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+    const line = `<tr class="debt-line${open?" pay-open":""}" onclick="selectPayrollUser('${uname}')"><td><b>${esc(u.username)}</b></td><td>${esc(u.role)}</td><td class="amt-cell" style="color:${bal>0?'var(--loss)':'var(--profit)'};">${fmtSar(bal)} ﷼</td><td class="debt-arrow">${open?"⌄":"›"}</td></tr>`;
+    if(!open) return line;
+    return line + `<tr class="debt-detail"><td colspan="4" class="sup-open">${payrollCardHtml(u, bal)}</td></tr>`;
+  };
+  el.innerHTML = `<div class="table-wrap"><table class="pay-table"><thead><tr><th>الموظف</th><th>الدور</th><th>المستحق</th><th></th></tr></thead><tbody>${state.users.map(userLine).join("")}</tbody></table></div>`
+    + (payrollSelectedUser ? "" : `<p class="sub" style="margin-top:10px;">اختر موظف عشان تفتح صفحته: المستحق، صرف راتب أو سلفة أو خصم، آخر الحركات، وكشف حسابه.</p>`);
   const stmtWrap = $("empStmtWrap"); if(stmtWrap) stmtWrap.style.display = payrollSelectedUser ? "" : "none";
-  if(!payrollSelectedUser){ el.innerHTML = chips + `<p class="sub" style="margin-top:10px;">اختر موظف عشان تفتح صفحته: المستحق، صرف راتب أو سلفة أو خصم، آخر الحركات، وكشف حسابه.</p>`; return; }
-  el.innerHTML = chips + state.users.filter(u=>u.username===payrollSelectedUser).map(u=>{
-    const balance = employeeBalance(u.username);
-    const history = state.payrollLedger.filter(e=>e.username===u.username).slice().reverse().slice(0,15);
-    const historyHtml = history.length ? history.map(e=>{
+  document.querySelectorAll(".pr-type").forEach(sel=> sel.addEventListener("change", ()=>{
+    const wrap = document.querySelector(`.pr-box-wrap[data-user="${sel.dataset.user}"]`);
+    wrap.style.display = sel.value==="deduction" ? "none" : "";
+  }));
+  document.querySelectorAll(".submit-payroll-btn").forEach(btn=> btn.addEventListener("click", ()=> submitPayrollEntry(btn.dataset.username)));
+}
+// the open employee's card: the amount due, the entry form and the movements (each one opens under its line)
+function payrollCardHtml(u, balance){
+  const history = state.payrollLedger.filter(e=>e.username===u.username).slice().reverse().slice(0,15);
+  const historyHtml = history.length ? `<div class="table-wrap" style="margin-top:6px;"><table class="pay-table pay-hist"><thead><tr><th>الحركة</th><th>المبلغ</th><th class="debt-desk">التاريخ</th><th class="debt-desk">ملاحظة</th><th></th></tr></thead><tbody>${history.map(e=>{
       const credit = e.type==="entitlement" || e.type==="bonus";
       const lbl = e.type==="entitlement"?"استحقاق":e.type==="bonus"?"مكافأة":e.type==="payment"?"دفعة":e.type==="advance"?"سلفة":"خصم";
       const sign = credit ? "+" : "-";
       const color = credit ? "var(--profit)" : "var(--loss)";
       const printBtn = ["payment","advance","deduction"].includes(e.type) && e.id ? `<button class="btn btn-ghost btn-sm" style="padding:2px 8px;" onclick="printPayrollReceipt('${e.id}')">طباعة سند</button>` : "";
-      return `<div class="payment-row"><span style="color:${color};">${sign}${e.amount.toFixed(0)} ﷼</span><span>${lbl}${e.voucherNo?` #${e.voucherNo}`:""}</span><span style="color:var(--muted);">${e.date}</span>${e.note?`<span style="color:var(--muted);">${esc(e.note)}</span>`:""}${printBtn}</div>`;
-    }).join("") : `<p class="sub">ما فيه حركات بعد.</p>`;
-    return `<div class="garment-card">
-      <span class="tag">${u.username} — ${u.role}</span>
-      <p style="margin:6px 0;font-weight:700;color:${balance>0?'var(--loss)':'var(--profit)'};">المستحق له: ${balance.toFixed(0)} ريال</p>
-      ${(()=>{ const el = advanceEligibility(u.username); return `<p class="sub" style="margin:0 0 6px;color:${el.ok?"var(--profit)":"var(--muted)"};">${el.ok ? `السلفة متاحة (حتى ${el.balance.toFixed(0)} ريال)` : `السلفة غير متاحة: ${esc(el.msg)}`}${u.joinedDate?` — بداية العمل ${u.joinedDate}`:""}</p>`; })()}
+      return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${lbl}${e.voucherNo?` #${e.voucherNo}`:""}</td><td class="amt-cell" style="color:${color};">${sign}${fmtSar(e.amount)} ﷼</td><td class="debt-desk">${e.date}</td><td class="debt-desk">${e.note?esc(e.note):"—"}</td><td class="debt-arrow">›</td></tr>
+        <tr class="debt-detail" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`التاريخ: ${e.date}`, e.note?`ملاحظة: ${esc(e.note)}`:""])}</div>${printBtn?`<div>${printBtn}</div>`:""}</td></tr>`;
+    }).join("")}</tbody></table></div>` : `<p class="sub">ما فيه حركات بعد.</p>`;
+  const adv = advanceEligibility(u.username);
+  return `<div class="garment-card">
+      <span class="tag">${esc(u.username)} — ${esc(u.role)}</span>
+      <p style="margin:6px 0;font-weight:700;color:${balance>0?'var(--loss)':'var(--profit)'};">المستحق له: ${fmtSar(balance)} ﷼</p>
+      <p class="sub" style="margin:0 0 6px;color:${adv.ok?"var(--profit)":"var(--muted)"};">${adv.ok ? `السلفة متاحة (حتى ${fmtSar(adv.balance)} ﷼)` : `السلفة غير متاحة: ${esc(adv.msg)}`}${u.joinedDate?` — بداية العمل ${u.joinedDate}`:""}</p>
       <div class="row-3">
         <div class="field"><label>نوع الحركة</label><select class="pr-type" data-user="${u.username}"><option value="payment">دفعة راتب</option><option value="advance">سلفة</option><option value="deduction">خصم</option></select></div>
         <div class="field"><label>المبلغ</label><input type="number" class="pr-amount" data-user="${u.username}" min="0" placeholder="0"></div>
-        <div class="field pr-box-wrap" data-user="${u.username}"><label>من صندوقي</label><select class="pr-box" data-user="${u.username}">${userBoxes(currentUser.username).map(b=>`<option value="${b.id}">${b.name} (${typeLabel(b.type)}) — ${boxTotal(b).toFixed(0)} ﷼</option>`).join("")}</select></div>
+        <div class="field pr-box-wrap" data-user="${u.username}"><label>من صندوقي</label><select class="pr-box" data-user="${u.username}">${userBoxes(currentUser.username).map(b=>`<option value="${b.id}">${b.name} (${typeLabel(b.type)}) — ${fmtSar(boxTotal(b))} ﷼</option>`).join("")}</select></div>
       </div>
       <div class="field"><label>ملاحظة (إلزامية للخصم)</label><input type="text" class="pr-note" data-user="${u.username}"></div>
       <button class="btn btn-gold btn-sm submit-payroll-btn" data-username="${u.username.replace(/"/g,"&quot;")}">تسجيل</button>
@@ -1338,12 +1359,6 @@ function renderPayrollTab(){
       <p class="sub" style="margin-bottom:6px;">آخر الحركات:</p>
       ${historyHtml}
     </div>`;
-  }).join("");
-  document.querySelectorAll(".pr-type").forEach(sel=> sel.addEventListener("change", ()=>{
-    const wrap = document.querySelector(`.pr-box-wrap[data-user="${sel.dataset.user}"]`);
-    wrap.style.display = sel.value==="deduction" ? "none" : "";
-  }));
-  document.querySelectorAll(".submit-payroll-btn").forEach(btn=> btn.addEventListener("click", ()=> submitPayrollEntry(btn.dataset.username)));
 }
 async function submitPayrollEntry(username){
   const type = document.querySelector(`.pr-type[data-user="${username}"]`).value;
@@ -1510,11 +1525,16 @@ function renderReturns(){
     const sup = state.suppliers.find(s=>s.id===r.supplierId);
     return (sup&&sup.name.toLowerCase().includes(q)) || (r.purchaseInvoiceNo&&String(r.purchaseInvoiceNo).includes(q)) || (r.supplierInvoiceNo&&r.supplierInvoiceNo.toLowerCase().includes(q));
   });
+  // one line per return (date, supplier, value, arrow); the item, quantity and invoice numbers open under the line on the phone
   tbody.innerHTML = rows.length ? rows.map(r=>{
     const card = findItemCard(r.itemCardId);
     const sup = state.suppliers.find(s=>s.id===r.supplierId);
-    return `<tr><td>${r.date}</td><td>${sup?esc(sup.name):"—"}</td><td>${card?esc(card.name):"—"}</td><td>${r.quantity}</td><td>${r.value.toFixed(0)} ﷼</td><td>${r.purchaseInvoiceNo||"—"}</td><td>${esc(r.supplierInvoiceNo||"—")}</td></tr>`;
-  }).join("") : `<tr><td colspan="7" class="sub" style="text-align:center;padding:16px;">ما فيه مرتجعات مطابقة.</td></tr>`;
+    const supName = sup ? esc(sup.name) : "—";
+    const cardName = card ? esc(card.name) : "—";
+    const facts = factStack([`الصنف: ${cardName}`, `الكمية: ${r.quantity}`, `رقم فاتورتي: ${r.purchaseInvoiceNo||"—"}`, `رقم فاتورة المورد: ${esc(r.supplierInvoiceNo||"—")}`]);
+    return `<tr class="debt-line pret-line" onclick="toggleDebtRow(this)"><td>${r.date}</td><td>${supName}</td><td class="debt-desk">${cardName}</td><td class="debt-desk">${r.quantity}</td><td class="amt-cell">${fmtSar(r.value)} ﷼</td><td class="debt-desk">${r.purchaseInvoiceNo||"—"}</td><td class="debt-desk">${esc(r.supplierInvoiceNo||"—")}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail pret-desk-none" style="display:none;"><td colspan="8"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${facts}</div></td></tr>`;
+  }).join("") : `<tr><td colspan="8" class="sub" style="text-align:center;padding:16px;">ما فيه مرتجعات مطابقة.</td></tr>`;
 }
 // ---------------- sales invoices (ready-made products) ----------------
 function renderSaleLine(prefill=null){
@@ -1856,10 +1876,12 @@ async function saveSaleInvoice(){
 function renderSalesInvoicesList(){
   const tbody = $("salesInvoicesBody");
   const rows = state.salesInvoices.slice().reverse();
+  // one line per sale (number, customer, total, arrow); the date opens under the line on the phone (the computer shows it in its column)
   tbody.innerHTML = rows.length ? rows.map(inv=>{
     const total = saleNetTotal(inv);
-    return `<tr><td>${esc(inv.number)}</td><td>${inv.date}</td><td>${esc(inv.customerName)}</td><td>${fmtSar(total)} ﷼</td></tr>`;
-  }).join("") : `<tr><td colspan="4">${emptyStateHtml("shopping-bag","ما فيه فواتير مبيعات بعد.")}</td></tr>`;
+    return `<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td>${esc(inv.number)}</td><td class="debt-desk">${inv.date}</td><td>${esc(inv.customerName)}</td><td class="amt-cell">${fmtSar(total)} ﷼</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`التاريخ: ${inv.date}`])}</div></td></tr>`;
+  }).join("") : `<tr><td colspan="5">${emptyStateHtml("shopping-bag","ما فيه فواتير مبيعات بعد.")}</td></tr>`;
   renderSaleReturnsLog();
 }
 // ---------------- sales invoice returns ----------------
@@ -1868,8 +1890,13 @@ function renderSaleReturnsLog(){
   if(!panel || !currentUser) return;
   panel.style.display = currentUser.role==="مدير" ? "" : "none";
   const rows = (state.salesReturns||[]).slice().reverse();
-  $("saleReturnsBody").innerHTML = rows.length ? rows.map(r=>`<tr><td>${r.date}</td><td>${esc(r.saleInvoiceNumber)}</td><td>${r.lines.map(l=>`${esc(l.name)} ×${l.qty}`).join("، ")}</td><td>${fmtSar(r.refundAmount||0)} ﷼</td><td>${esc(r.reason||"—")}</td><td>${esc(r.recordedBy)}</td></tr>`).join("")
-    : `<tr><td colspan="6" class="sub" style="text-align:center;padding:12px;">ما فيه مرتجعات مبيعات بعد.</td></tr>`;
+  // one line per return (date, invoice, refunded amount, arrow); items, reason and who recorded it open under the line on the phone
+  $("saleReturnsBody").innerHTML = rows.length ? rows.map(r=>{
+    const itemsTxt = r.lines.map(l=>`${esc(l.name)} ×${l.qty}`).join("، ");
+    return `<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td>${r.date}</td><td>${esc(r.saleInvoiceNumber)}</td><td class="debt-desk">${itemsTxt}</td><td class="amt-cell">${fmtSar(r.refundAmount||0)} ﷼</td><td class="debt-desk">${esc(r.reason||"—")}</td><td class="debt-desk">${esc(r.recordedBy)}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="7"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`الأصناف: ${itemsTxt}`, `السبب: ${esc(r.reason||"—")}`, `بواسطة: ${esc(r.recordedBy)}`])}</div></td></tr>`;
+  }).join("")
+    : `<tr><td colspan="7" class="sub" style="text-align:center;padding:12px;">ما فيه مرتجعات مبيعات بعد.</td></tr>`;
 }
 function loadSaleReturnLines(){
   const wrap = $("saleReturnLines");
@@ -2035,7 +2062,19 @@ function showSalesRankingReport(){
   dormant.forEach(r=> html+=`<tr><td>${r.card.name}</td><td>${typeLbl(r.card.type)}</td><td>${r.card.active?"نشط":"متوقف"}</td></tr>`);
   if(!dormant.length) html+=`<tr><td colspan="3" style="text-align:center;">ما فيه أصناف خاملة — كل الأصناف عليها مبيعات</td></tr>`;
   html += `</tbody></table>`;
-  $("salesRankingView").innerHTML = html + `<button class="btn btn-ghost btn-sm" id="printSalesRankingBtn" style="margin-top:10px;">طباعة</button>`;
+  // the screen: one line per item (name, quantity, arrow); the type and the revenue open under the line on the phone.
+  // the print keeps the full tables (html above)
+  const rankLine = r=>`<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td>${esc(r.card.name)}</td><td class="debt-desk">${typeLbl(r.card.type)}</td><td>${r.qty.toFixed(1)} ${unitOf(r.card)}</td><td class="amt-cell">${fmtSar(r.revenue)} ﷼</td><td class="debt-arrow">›</td></tr>
+    <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`النوع: ${typeLbl(r.card.type)}`])}</div></td></tr>`;
+  const rankHead = `<thead><tr><th>الصنف</th><th class="debt-desk">النوع</th><th>الكمية المباعة</th><th>الإيراد</th><th></th></tr></thead>`;
+  const topScreen = sold.slice(0,10).map(rankLine).join("") || `<tr><td colspan="5" style="text-align:center;">ما فيه مبيعات مسجّلة بعد</td></tr>`;
+  const lowScreen = sold.slice(-10).reverse().map(rankLine).join("") || `<tr><td colspan="5" style="text-align:center;">لا يوجد</td></tr>`;
+  const dormScreen = dormant.map(r=>`<tr><td>${esc(r.card.name)}</td><td>${typeLbl(r.card.type)}</td><td>${r.card.active?"نشط":"متوقف"}</td></tr>`).join("") || `<tr><td colspan="3" style="text-align:center;">ما فيه أصناف خاملة — كل الأصناف عليها مبيعات</td></tr>`;
+  const screen = `<h2>تقرير الأصناف الأكثر والأقل مبيعاً</h2>`
+    + `<h3 style="margin:14px 0 8px;font-size:14px;">الأكثر مبيعاً (أعلى 10)</h3><div class="table-wrap"><table class="rank-table">${rankHead}<tbody>${topScreen}</tbody></table></div>`
+    + `<h3 style="margin:18px 0 8px;font-size:14px;">الأقل مبيعاً (أدنى 10، ولها مبيعات فعلاً)</h3><div class="table-wrap"><table class="rank-table">${rankHead}<tbody>${lowScreen}</tbody></table></div>`
+    + `<h3 style="margin:18px 0 8px;font-size:14px;">الأصناف الخاملة (ما لها أي مبيعات إطلاقاً)</h3><div class="table-wrap"><table class="dorm-table"><thead><tr><th>الصنف</th><th>النوع</th><th>الحالة</th></tr></thead><tbody>${dormScreen}</tbody></table></div>`;
+  $("salesRankingView").innerHTML = screen + `<button class="btn btn-ghost btn-sm" id="printSalesRankingBtn" style="margin-top:10px;">طباعة</button>`;
   $("printSalesRankingBtn").addEventListener("click", ()=>{ printHtml(html); });
 }
 function showStockReport(){
@@ -2270,8 +2309,10 @@ function renderBalancesTab(){
   // admin: full cross-user boxes overview
   $("adminAllBoxesWrap").style.display = isAdmin ? "" : "none";
   if(isAdmin){
+    // one line per box (box, balance, arrow); the user and the type open under the line on the phone
     $("allBoxesBody").innerHTML = state.cashBoxes.map(b=>
-      `<tr><td>${b.owner}</td><td>${b.name}${b.isMain?" (رئيسي)":""}</td><td>${typeLabel(b.type)}</td><td>${boxTotal(b).toFixed(0)} ﷼</td></tr>`
+      `<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)"><td class="debt-desk">${b.owner}</td><td>${b.name}${b.isMain?" (رئيسي)":""}</td><td class="debt-desk">${typeLabel(b.type)}</td><td class="amt-cell">${fmtSar(boxTotal(b))} ﷼</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`المستخدم: ${esc(b.owner)}`, `النوع: ${typeLabel(b.type)}`])}</div></td></tr>`
     ).join("");
   }
 
@@ -2332,19 +2373,26 @@ function renderBalancesTab(){
   // expenses log
   const expTbody = $("expensesBody");
   const visibleExpenses = state.expenses.slice().reverse();
+  // one line per expense (number, category, amount, arrow); the rest and the delete button open under it
   expTbody.innerHTML = visibleExpenses.length ? visibleExpenses.map(e=>{
     const cat = state.expenseCategories.find(c=>c.id===e.categoryId);
     const box = findCashBox(e.sourceBoxId);
-    return `<tr><td>${e.voucherNo?`صرف ${e.voucherNo}`:"—"}</td><td>${e.date}</td><td>${cat?esc(cat.label):"—"}</td><td>${esc(e.subItemLabel||"—")}</td><td>${e.amount.toFixed(0)} ﷼</td><td>${esc([e.paidTo, e.storeName].filter(Boolean).join(" — ")||"—")}</td><td>${esc(e.notes||"—")}</td><td>${box?esc(box.name):"—"}</td><td>${canDeleteExpense(e) ? `<button class="icon-btn" title="حذف المصروف (مسجّل بالخطأ)" aria-label="حذف المصروف" onclick="deleteExpense('${e.id}')"><i data-lucide="trash-2"></i></button>` : ""}</td></tr>`;
+    const paidTo = esc([e.paidTo, e.storeName].filter(Boolean).join(" — ")||"—");
+    const del = canDeleteExpense(e) ? `<button class="icon-btn" title="حذف المصروف (مسجّل بالخطأ)" aria-label="حذف المصروف" onclick="deleteExpense('${e.id}')"><i data-lucide="trash-2"></i></button>` : "";
+    return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${e.voucherNo?`صرف ${e.voucherNo}`:"—"}</td><td class="debt-desk">${e.date}</td><td>${cat?esc(cat.label):"—"}</td><td class="debt-desk">${esc(e.subItemLabel||"—")}</td><td class="amt-cell">${e.amount.toFixed(0)} ﷼</td><td class="debt-desk">${paidTo}</td><td class="debt-desk">${esc(e.notes||"—")}</td><td class="debt-desk">${box?esc(box.name):"—"}</td><td class="debt-arrow">›</td></tr>`
+      + `<tr class="debt-detail" style="display:none;"><td colspan="9"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`التاريخ: ${e.date}`, `البند: ${esc(e.subItemLabel||"—")}`, `دفع لمن: ${paidTo}`, `البيان: ${esc(e.notes||"—")}`, `مصدر الدفع: ${box?esc(box.name):"—"}`])}</div><div style="display:flex;gap:6px;flex-wrap:wrap;">${del}</div></td></tr>`;
   }).join("") : `<tr><td colspan="9">${emptyStateHtml("receipt","ما فيه مصروفات مسجّلة بعد.")}</td></tr>`;
   // deleted expenses: the manager and the accountant see all of them, anyone else the ones they deleted
   const delEl = $("deletedExpensesView");
   if(delEl){
     const seeAll = currentUser.role==="مدير" || currentUser.role==="محاسب";
     const dels = (state.deletedExpensesLog||[]).filter(d=> seeAll || d.deletedBy===currentUser.username).slice().reverse();
-    delEl.innerHTML = dels.length ? `<div class="table-wrap"><table><thead><tr><th>رقم السند</th><th>تاريخ المصروف</th><th>التصنيف</th><th>المبلغ</th><th>دفع لمن</th><th>سجّله</th><th>حذفه</th><th>وقت الحذف</th><th>السبب</th></tr></thead><tbody>${
+    delEl.innerHTML = dels.length ? `<div class="table-wrap"><table class="exp-table del-table"><thead><tr><th>رقم السند</th><th class="debt-desk">تاريخ المصروف</th><th>التصنيف</th><th>المبلغ</th><th class="debt-desk">دفع لمن</th><th class="debt-desk">سجّله</th><th class="debt-desk">حذفه</th><th class="debt-desk">وقت الحذف</th><th class="debt-desk">السبب</th><th></th></tr></thead><tbody>${
       dels.map(d=>{ const cat = state.expenseCategories.find(c=>c.id===d.categoryId); const box = findCashBox(d.sourceBoxId);
-        return `<tr><td>${d.voucherNo?`صرف ${d.voucherNo}`:"—"}</td><td>${esc(d.date||"—")}</td><td>${cat?esc(cat.label):"—"}${d.subItemLabel?` / ${esc(d.subItemLabel)}`:""}</td><td>${fmtSar(d.amount||0)} ﷼${box?`<br><span class="sub" style="font-size:10.5px;">رجع لـ${esc(box.name)}</span>`:""}</td><td>${esc(d.paidTo||"—")}</td><td>${esc(d.recordedBy||"—")}</td><td>${esc(d.deletedBy||"—")}</td><td style="white-space:nowrap;">${d.deletedAt?new Date(d.deletedAt).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh",dateStyle:"short",timeStyle:"short"}):"—"}</td><td>${esc(d.deleteReason||"—")}</td></tr>`; }).join("")
+        const when = d.deletedAt ? new Date(d.deletedAt).toLocaleString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh",dateStyle:"short",timeStyle:"short"}) : "—";
+        const refund = box ? `رجع لـ${esc(box.name)}` : "";
+        return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${d.voucherNo?`صرف ${d.voucherNo}`:"—"}</td><td class="debt-desk">${esc(d.date||"—")}</td><td>${cat?esc(cat.label):"—"}${d.subItemLabel?` / ${esc(d.subItemLabel)}`:""}</td><td class="amt-cell">${fmtSar(d.amount||0)} ﷼</td><td class="debt-desk">${esc(d.paidTo||"—")}</td><td class="debt-desk">${esc(d.recordedBy||"—")}</td><td class="debt-desk">${esc(d.deletedBy||"—")}</td><td class="debt-desk" style="white-space:nowrap;">${when}</td><td class="debt-desk">${esc(d.deleteReason||"—")}</td><td class="debt-arrow">›</td></tr>`
+          + `<tr class="debt-detail" style="display:none;"><td colspan="10"><div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`تاريخ المصروف: ${esc(d.date||"—")}`, `دفع لمن: ${esc(d.paidTo||"—")}`, `سجّله: ${esc(d.recordedBy||"—")}`, `حذفه: ${esc(d.deletedBy||"—")}`, `وقت الحذف: ${when}`, `السبب: ${esc(d.deleteReason||"—")}`, refund])}</div></td></tr>`; }).join("")
     }</tbody></table></div>` : `<p class="sub">ما فيه مصروفات محذوفة.</p>`;
   }
   refreshLucideIcons();
@@ -2381,17 +2429,15 @@ async function deleteExpense(id){
 function renderClosedReports(){
   const el=$("archiveList");
   if(state.closingReports.length===0){ el.innerHTML=`<p class="sub">ما فيه أشهر مقفلة بعد.</p>`; return; }
-  el.innerHTML = state.closingReports.slice().reverse().map(r=>`
-    <div class="archive-item">
-      <b>${monthDisplay(r.monthLabel)}</b> — ${r.invoiceCount} فاتورة / ${r.garmentCount} ثوب — تم تفصيل ${r.sewnCount!==undefined?r.sewnCount:sewnCountForMonth(r.monthLabel).total} ثوب<br>
-      <span class="sub">مفوتر: ${r.invoicedTotal.toFixed(0)} ﷼ · تكلفة: ${r.costTotal.toFixed(0)} ﷼ · ربح (مفوتر): ${r.profitInvoiced.toFixed(0)} ﷼</span><br>
-      <span class="sub">مقبوض فعلياً: ${r.collectedTotal.toFixed(0)} ﷼ · ربح (مقبوض): ${r.profitCollected.toFixed(0)} ﷼</span><br>
-      <span class="sub">تطريز: ${r.embroCount||0} ثوب — ${(r.embroRevenue||0).toFixed(0)} ﷼</span>${r.pendingCustodyCarried>0.01?`<br><span class="sub" style="color:var(--gold-soft);">أمانات معلّقة مرحّلة لهذا الشهر: ${r.pendingCustodyCarried.toFixed(0)} ﷼</span>`:""}
-      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn btn-ghost btn-sm" onclick="printClosingReport('${r.monthLabel}')">طباعة الملخص</button>
-        <button class="btn btn-ghost btn-sm" onclick="printClosingDetail('${r.monthLabel}')">التقرير التفصيلي</button>
-      </div>
-    </div>`).join("");
+  // one line per closed month (month, invoiced, profit, arrow); the rest and the two print buttons open under the line
+  const money = v => `${fmtSar(v||0)} ﷼`;
+  const rows = state.closingReports.slice().reverse().map(r=>{
+    const sewn = r.sewnCount!==undefined ? r.sewnCount : sewnCountForMonth(r.monthLabel).total;
+    const custody = r.pendingCustodyCarried>0.01 ? factStack([`أمانات معلّقة مرحّلة لهذا الشهر: ${money(r.pendingCustodyCarried)}`]) : "";
+    return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td><b>${monthDisplay(r.monthLabel)}</b></td><td class="debt-desk">${r.invoiceCount} فاتورة / ${r.garmentCount} ثوب</td><td class="amt-cell">${money(r.invoicedTotal)}</td><td class="debt-desk amt-cell">${money(r.costTotal)}</td><td class="amt-cell">${money(r.profitInvoiced)}</td><td class="debt-desk amt-cell">${money(r.collectedTotal)}</td><td class="debt-desk amt-cell">${money(r.profitCollected)}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail" style="display:none;"><td colspan="8"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`الفواتير والثياب: ${r.invoiceCount} فاتورة / ${r.garmentCount} ثوب`, `التكلفة: ${money(r.costTotal)}`, `مقبوض فعلياً: ${money(r.collectedTotal)}`, `ربح (مقبوض): ${money(r.profitCollected)}`])}</div><div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`تم تفصيل: ${sewn} ثوب`, `تطريز: ${r.embroCount||0} ثوب — ${money(r.embroRevenue)}`])}</div>${custody?`<div style="font-size:12px;color:var(--gold-soft);margin-bottom:6px;">${custody}</div>`:""}<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-ghost btn-sm" onclick="printClosingReport('${r.monthLabel}')">طباعة الملخص</button><button class="btn btn-ghost btn-sm" onclick="printClosingDetail('${r.monthLabel}')">التقرير التفصيلي</button></div></td></tr>`;
+  }).join("");
+  el.innerHTML = `<div class="table-wrap"><table class="arc-table"><thead><tr><th>الشهر</th><th class="debt-desk">الفواتير والثياب</th><th>المفوتر</th><th class="debt-desk">التكلفة</th><th>ربح (مفوتر)</th><th class="debt-desk">المقبوض</th><th class="debt-desk">ربح (مقبوض)</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function printClosingReport(monthLabel){ printHtml(closingSummaryHtml(monthLabel)); }
 // the full picture of a closed month: the frozen summary on top, then every invoice, collection,
@@ -2495,8 +2541,10 @@ function quarterLabelOf(label){ const {y,m}=monthParts(label); return y+"-Q"+Mat
 function prevQuarterLabel(qLabel){ let [y,q]=qLabel.split("-Q").map(Number); q--; if(q<1){q=4;y--;} return y+"-Q"+q; }
 function sameQuarterLastYear(qLabel){ let [y,q]=qLabel.split("-Q").map(Number); return (y-1)+"-Q"+q; }
 function quarterDisplay(qLabel){ const [y,q]=qLabel.split("-Q"); return `الربع ${q} — ${y}`; }
-function pctGrowth(cur,prev){ if(prev===undefined||prev===null) return null; if(prev===0) return cur===0?0:null; return ((cur-prev)/Math.abs(prev))*100; }
-function fmtGrowth(v){ if(v===null||v===undefined) return "لا توجد بيانات للمقارنة"; const sign=v>=0?"+":""; const cls=v>0?"var(--profit)":(v<0?"var(--loss)":"var(--muted)"); return `<span style="color:${cls};font-weight:700;">${sign}${v.toFixed(1)}%</span>`; }
+function pctGrowth(cur,prev){ if(prev===undefined||prev===null) return null; if(prev<=0) return null; return ((cur-prev)/prev)*100; } // no % from a zero or negative base
+// one line of comparisons; a comparison without data is left out entirely
+function growthLine(label, items){ const shown = items.filter(([,v])=>v!==null && v!==undefined); return shown.length ? `<br><span class="sub">${label} — ${shown.map(([k,v])=>`${k}: ${fmtGrowth(v)}`).join(" · ")}</span>` : ""; }
+function fmtGrowth(v){ if(v===null||v===undefined) return ""; const sign=v>=0?"+":""; const cls=v>0?"var(--profit)":(v<0?"var(--loss)":"var(--muted)"); return `<span style="color:${cls};font-weight:700;">${sign}${v.toFixed(1)}%</span>`; }
 // half-year and year totals built only from the frozen monthly closing reports — one closing
 // report per month, so a month can never be counted twice or left out; incomplete periods say so
 function periodRollups(reports){
@@ -2519,7 +2567,7 @@ function renderPeriodRollups(reports){
   if(!el) return;
   const rows = periodRollups(reports);
   if(!rows.length){ el.innerHTML = `<p class="sub">ما فيه أشهر مقفلة بعد.</p>`; return; }
-  el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>الفترة</th><th>الأشهر المقفلة</th><th>الإيرادات المحققة</th><th>التكاليف</th><th>صافي الربح</th><th>المقبوض فعلياً</th><th>فواتير / ثياب</th></tr></thead><tbody>${
+  el.innerHTML = `<div class="table-wrap"><table class="rollup-table"><thead><tr><th>الفترة</th><th>الأشهر المقفلة</th><th>الإيرادات المحققة</th><th>التكاليف</th><th>صافي الربح</th><th>المقبوض فعلياً</th><th>فواتير / ثياب</th></tr></thead><tbody>${
     rows.map(p=>`<tr><td><b>${p.label}</b></td><td>${p.months} من ${p.size}${p.months<p.size?` <span style="color:var(--gold-soft);">(ناقصة)</span>`:""}</td><td>${p.revenue.toFixed(0)} ﷼</td><td>${p.cost.toFixed(0)} ﷼</td><td style="color:${p.profit>=0?"var(--profit)":"var(--loss)"};font-weight:700;">${p.profit.toFixed(0)} ﷼</td><td>${p.collected.toFixed(0)} ﷼</td><td>${p.invoices} / ${p.garments}</td></tr>`).join("")
   }</tbody></table></div>`;
 }
@@ -2535,12 +2583,14 @@ function svgBarChart({labels, sub, series, above, fmt}){
   const k = series.length;
   const all = series.flatMap(x=>x.values).filter(v=>typeof v==="number");
   const max = Math.max(0, ...all), min = Math.min(0, ...all), span = (max-min) || 1;
-  const W = (window.innerWidth||800) < 600 ? 360 : 640, left = 6, right = 6, top = 34, plotH = 170, negPad = min<0 ? 14 : 0, bottom = (sub ? 44 : 30) + negPad;
+  const W = (window.innerWidth||800) < 600 ? 360 : 640, left = 56, right = 6, top = 34, plotH = 170, negPad = min<0 ? 14 : 0, bottom = (sub ? 44 : 30) + negPad;
   const H = top + plotH + bottom, slot = (W-left-right)/n;
   const barW = Math.min(k>1 ? 22 : 46, (slot-12)/k);
   const y = v=> top + (max - v)/span*plotH, zero = y(0);
   const cxOf = i=> W - right - slot*(i+0.5); // right to left, like the page
-  let svg = `<line x1="${left}" x2="${W-right}" y1="${zero}" y2="${zero}" stroke="var(--border)" stroke-width="1.5"/>`;
+  // value axis: five numbers from the lowest to the highest value, with light gridlines
+  let svg = [0,1,2,3,4].map(i=>{ const tv = min + span*i/4, yy = y(tv); return `<line x1="${left}" x2="${W-right}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="var(--border)" stroke-width="0.6" stroke-dasharray="2 3"/><text x="${left-6}" y="${(yy+3).toFixed(1)}" font-size="9.5" text-anchor="end" fill="var(--muted)">${esc(fmt(Math.round(tv)))}</text>`; }).join("");
+  svg += `<line x1="${left}" x2="${W-right}" y1="${zero}" y2="${zero}" stroke="var(--border)" stroke-width="1.5"/>`;
   labels.forEach((lab, i)=>{
     const cx = cxOf(i), x0 = cx - k*barW/2;
     series.forEach((s, j)=>{
@@ -2590,7 +2640,8 @@ function renderWeekdayGrowth(){
   // grid[weekday][week] = the date of that weekday falling in that week (or null)
   const grid = {}; WEEKDAY_ROWS.forEach(([wd])=> grid[wd] = Array(weeks).fill(null));
   for(let d=1; d<=daysInMonth; d++){ const wd = new Date(y, m-1, d).getDay(); grid[wd][Math.ceil(d/7)-1] = `${month}-${String(d).padStart(2,"0")}`; }
-  const val = date=> date && date<=today ? (data[date] || {amount:0, thobes:0}) : null;
+  const val = date=> date && date<today ? (data[date] || {amount:0, thobes:0}) : null; // today counts once it is over
+  const weekDone = w=>{ const last = Math.min(daysInMonth, (w+1)*7); return `${month}-${String(last).padStart(2,"0")}` < today; };
   const weekTotals = Array(weeks).fill(0);
   const rows = WEEKDAY_ROWS.map(([wd, name])=>{
     let prev = null, sum = 0, n = 0;
@@ -2606,10 +2657,11 @@ function renderWeekdayGrowth(){
     return `<tr><td><b>${name}</b></td>${cells}<td>${n?fmtSar(Math.round(sum/n*100)/100)+" ﷼":"—"}</td></tr>`;
   }).join("");
   const head = `<tr><th>اليوم</th>${Array.from({length:weeks},(_,i)=>`<th>الأسبوع ${["الأول","الثاني","الثالث","الرابع","الخامس"][i]}</th>`).join("")}<th>متوسط اليوم</th></tr>`;
-  const foot = `<tr style="font-weight:800;"><td>إجمالي الأسبوع</td>${weekTotals.map((t,i)=>`<td>${fmtSar(t)} ﷼${i?`<br><span style="font-size:11px;">${fmtGrowth(pctGrowth(t, weekTotals[i-1])).replace("لا توجد بيانات للمقارنة","—")}</span>`:""}</td>`).join("")}<td>الشهر: ${fmtSar(weekTotals.reduce((a,t)=>a+t,0))} ﷼</td></tr>`;
+  const foot = `<tr style="font-weight:800;"><td>إجمالي الأسبوع</td>${weekTotals.map((t,i)=>`<td>${fmtSar(t)} ﷼${i && weekDone(i) && weekDone(i-1) ? `<br><span style="font-size:11px;">${fmtGrowth(pctGrowth(t, weekTotals[i-1]))}</span>` : (i && !weekDone(i) ? `<br><span class="sub" style="font-size:11px;">لم يكتمل بعد</span>` : "")}</td>`).join("")}<td>الشهر: ${fmtSar(weekTotals.reduce((a,t)=>a+t,0))} ﷼</td></tr>`;
   view.innerHTML = `<div class="table-wrap"><table><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>`;
   const wkNames = ["الأسبوع الأول","الأسبوع الثاني","الأسبوع الثالث","الأسبوع الرابع","الأسبوع الخامس"];
-  if($("weekdayGrowthChart")) $("weekdayGrowthChart").innerHTML = svgBarChart({
+  const monthHasSales = Object.values(data).some(d=>d.amount>0);
+  if($("weekdayGrowthChart")) $("weekdayGrowthChart").innerHTML = !monthHasSales ? `<p class="sub">ما فيه بيانات لهذا الشهر</p>` : svgBarChart({
     labels: WEEKDAY_ROWS.map(([,name])=>name),
     series: Array.from({length:weeks}, (_,w)=>({name:wkNames[w], values: WEEKDAY_ROWS.map(([wd])=>{ const v = val(grid[wd][w]); return v ? Math.round(v.amount*100)/100 : null; })})),
   });
@@ -2639,9 +2691,7 @@ function renderGrowthReport(){
     const gSalesY = yoy?pctGrowth(r.invoicedTotal, yoy.invoicedTotal):null;
     const gGarY = yoy?pctGrowth(r.garmentCount, yoy.garmentCount):null;
     return `<div class="archive-item">
-      <b>${monthDisplay(r.monthLabel)}</b> — مبيعات: ${r.invoicedTotal.toFixed(0)} ﷼ · ثياب: ${r.garmentCount}<br>
-      <span class="sub">نمو عن الشهر السابق — مبيعات: ${fmtGrowth(gSalesM)} · ثياب: ${fmtGrowth(gGarM)}</span><br>
-      <span class="sub">نمو عن نفس الشهر بالسنة الماضية — مبيعات: ${fmtGrowth(gSalesY)} · ثياب: ${fmtGrowth(gGarY)}</span>
+      <b>${monthDisplay(r.monthLabel)}</b> — مبيعات: ${r.invoicedTotal.toFixed(0)} ﷼ · ثياب: ${r.garmentCount}${growthLine("نمو عن الشهر السابق", [["مبيعات", gSalesM], ["ثياب", gGarM]])}${growthLine("نمو عن نفس الشهر بالسنة الماضية", [["مبيعات", gSalesY], ["ثياب", gGarY]])}
     </div>`;
   }).join("");
 
@@ -2663,9 +2713,7 @@ function renderGrowthReport(){
     const gProfitM = prev?pctGrowth(r.profitInvoiced, prev.profitInvoiced):null;
     const gProfitY = yoy?pctGrowth(r.profitInvoiced, yoy.profitInvoiced):null;
     return `<div class="archive-item">
-      <b>${monthDisplay(r.monthLabel)}</b> — صافي المحل: ${r.profitInvoiced.toFixed(0)} ﷼<br>
-      <span class="sub">نمو عن الشهر السابق: ${fmtGrowth(gProfitM)}</span><br>
-      <span class="sub">نمو عن نفس الشهر بالسنة الماضية: ${fmtGrowth(gProfitY)}</span>
+      <b>${monthDisplay(r.monthLabel)}</b> — صافي المحل: ${r.profitInvoiced.toFixed(0)} ﷼${growthLine("نمو عن الشهر السابق", [["صافي", gProfitM]])}${growthLine("نمو عن نفس الشهر بالسنة الماضية", [["صافي", gProfitY]])}
     </div>`;
   }).join("");
 
@@ -2728,9 +2776,7 @@ function renderGrowthReport(){
     const gSalesY = (yoy&&yoy.monthsCount===3)?pctGrowth(q.invoicedTotal, yoy.invoicedTotal):null;
     const gGarY = (yoy&&yoy.monthsCount===3)?pctGrowth(q.garmentCount, yoy.garmentCount):null;
     return `<div class="archive-item">
-      <b>${quarterDisplay(q.quarter)}</b> — مبيعات: ${q.invoicedTotal.toFixed(0)} ﷼ · ثياب: ${q.garmentCount}<br>
-      <span class="sub">نمو عن الربع السابق — مبيعات: ${fmtGrowth(gSalesM)} · ثياب: ${fmtGrowth(gGarM)}</span><br>
-      <span class="sub">نمو عن نفس الربع بالسنة الماضية — مبيعات: ${fmtGrowth(gSalesY)} · ثياب: ${fmtGrowth(gGarY)}</span>
+      <b>${quarterDisplay(q.quarter)}</b> — مبيعات: ${q.invoicedTotal.toFixed(0)} ﷼ · ثياب: ${q.garmentCount}${growthLine("نمو عن الربع السابق", [["مبيعات", gSalesM], ["ثياب", gGarM]])}${growthLine("نمو عن نفس الربع بالسنة الماضية", [["مبيعات", gSalesY], ["ثياب", gGarY]])}
     </div>`;
   }).join("");
   profitQEl.innerHTML = completeQuarters.slice().reverse().map(q=>{
@@ -2739,9 +2785,7 @@ function renderGrowthReport(){
     const gProfitM = (prev&&prev.monthsCount===3)?pctGrowth(q.profitInvoiced, prev.profitInvoiced):null;
     const gProfitY = (yoy&&yoy.monthsCount===3)?pctGrowth(q.profitInvoiced, yoy.profitInvoiced):null;
     return `<div class="archive-item">
-      <b>${quarterDisplay(q.quarter)}</b> — صافي المحل: ${q.profitInvoiced.toFixed(0)} ﷼<br>
-      <span class="sub">نمو عن الربع السابق: ${fmtGrowth(gProfitM)}</span><br>
-      <span class="sub">نمو عن نفس الربع بالسنة الماضية: ${fmtGrowth(gProfitY)}</span>
+      <b>${quarterDisplay(q.quarter)}</b> — صافي المحل: ${q.profitInvoiced.toFixed(0)} ﷼${growthLine("نمو عن الربع السابق", [["صافي", gProfitM]])}${growthLine("نمو عن نفس الربع بالسنة الماضية", [["صافي", gProfitY]])}
     </div>`;
   }).join("");
 }
@@ -2754,6 +2798,7 @@ function renderTailorReportSelector(){
   sel.innerHTML = tailors.length ? tailors.map(u=>`<option value="${esc(u.username)}" ${u.username===current?"selected":""}>${esc(u.username)}</option>`).join("") : `<option value="">-- ما فيه خياطين --</option>`;
   const mInp = $("tailorReportMonth"); if(mInp && !mInp.value) mInp.value = todayStr().slice(0,7);
   $("tailorReportView").innerHTML = buildTailorMonthlyReport(sel.value, (mInp && mInp.value) || todayStr().slice(0,7));
+  linifyTable($("tailorReportView").querySelector("table"));
   renderAlterationsMonthlyReport();
 }
 // every thobe that came back for an alteration in a month — who sewed it, why, and who was held
@@ -2850,13 +2895,20 @@ function renderSearch(){
     if(!gr){ gr = {key, inv:r.inv, g:r.g, price:r.price, receipt, count:0}; groups.push(gr); }
     gr.count++;
   });
+  // one line per invoice group (number, status, total, arrow); the tailor, price, count, receipt and the details button open under the line
   tbody.innerHTML = groups.map(gr=>{ const st=STATUSES.find(x=>x.v===gr.g.status);
-    return `<tr><td>${esc(gr.inv.number)}</td><td>${esc(gr.g.tailor||"—")}</td><td><span class="badge ${st.cls}">${st.label}</span></td><td>${fmtSar(gr.price)} ﷼</td><td>${gr.count}</td><td>${fmtSar(gr.price*gr.count)} ﷼</td><td>${esc(gr.receipt)}</td><td><button class="btn btn-ghost btn-sm" title="تفاصيل الفاتورة" aria-label="تفاصيل الفاتورة" onclick="showInvoiceDetails('${gr.inv.id}')"><i data-lucide="file-text"></i></button></td></tr>`; }).join("");
+    return `<tr class="debt-line" onclick="toggleDebtRow(this)"><td>${esc(gr.inv.number)}</td><td class="debt-desk">${esc(gr.g.tailor||"—")}</td><td><span class="badge ${st.cls}">${st.label}</span></td><td class="debt-desk amt-cell">${fmtSar(gr.price)} ﷼</td><td class="debt-desk">${gr.count}</td><td class="amt-cell">${fmtSar(gr.price*gr.count)} ﷼</td><td class="debt-desk">${esc(gr.receipt)}</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail" style="display:none;"><td colspan="8"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`الخياط: ${esc(gr.g.tailor||"—")}`, `سعر البيع: ${fmtSar(gr.price)} ﷼`, `عدد الثياب: ${gr.count}`, `رقم إيصال التسليم: ${esc(gr.receipt)}`])}</div><button class="btn btn-ghost btn-sm" title="تفاصيل الفاتورة" aria-label="تفاصيل الفاتورة" onclick="showInvoiceDetails('${gr.inv.id}')"><i data-lucide="file-text"></i> تفاصيل الفاتورة</button></td></tr>`; }).join("");
   const live = rows.filter(r=> r.g.status!=="ملغي" || fStatus==="ملغي");
   const totalAmt = live.reduce((a,r)=>a+r.price,0);
-  if(foot) foot.innerHTML = `<tr style="font-weight:800;"><td colspan="4">الإجمالي${live.length!==rows.length?" (بدون الملغي)":""}</td><td>${live.length}</td><td>${fmtSar(totalAmt)} ﷼</td><td colspan="2"></td></tr>`;
+  if(foot) foot.innerHTML = `<tr style="font-weight:800;"><td>الإجمالي${live.length!==rows.length?" (بدون الملغي)":""}</td><td class="debt-desk"></td><td></td><td class="debt-desk"></td><td class="debt-desk">${live.length}</td><td class="amt-cell">${fmtSar(totalAmt)} ﷼</td><td class="debt-desk"></td><td></td></tr>`;
   // average sale price per thobe: all thobes, then by category
-  const avgRow = (label, list)=>{ const t = list.reduce((a,r)=>a+r.price,0); return list.length ? `<tr${label==="كل الثياب"?' style="font-weight:800;"':""}><td>${label}</td><td>${list.length}</td><td>${fmtSar(t)} ﷼</td><td>${fmtSar(Math.round(t/list.length*100)/100)} ﷼</td></tr>` : ""; };
+  // one line per category (name, average, arrow); the thobe count and the total open under the line on the phone
+  const avgRow = (label, list)=>{ const t = list.reduce((a,r)=>a+r.price,0); if(!list.length) return "";
+    const bold = label==="كل الثياب" ? ' style="font-weight:800;"' : "";
+    const avg = fmtSar(Math.round(t/list.length*100)/100);
+    return `<tr class="debt-line line-desk-none"${bold} onclick="toggleDebtRow(this)"><td>${label}</td><td>${list.length}</td><td class="debt-desk amt-cell">${fmtSar(t)} ﷼</td><td class="amt-cell">${avg} ﷼</td><td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`إجمالي البيع: ${fmtSar(t)} ﷼`])}</div></td></tr>`; };
   if(avgBody) avgBody.innerHTML = avgRow("كل الثياب", live)
     + BODY_CATEGORIES.map(c=> avgRow(c, live.filter(r=>(r.g.category||"رجال")===c))).join("")
     + avgRow("أجرة تفصيل (بدون قماش)", live.filter(r=>!r.g.itemCardId))

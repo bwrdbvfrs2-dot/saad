@@ -692,3 +692,308 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 .sup-txt small{font-size:12px;opacity:.7;}
 .sup-st{font-size:12px;font-weight:700;white-space:nowrap;}
 @media (max-width:760px){ .sup-layout{grid-template-columns:1fr;} }
+
+/* half-year and year table: fits the phone width (the numbers wrap, the text is smaller) */
+.rollup-table th,.rollup-table td{padding:6px 7px;font-size:12px;white-space:normal;}
+
+/* debts page: one line per debt; the details open under it */
+.debt-head{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;background:none;border:none;color:inherit;font:inherit;cursor:pointer;padding:6px 0;text-align:start;}
+.debt-head .tag{margin:0;}
+.debt-row.open .debt-head{border-bottom:1px solid var(--row-line);margin-bottom:6px;}
+
+/* debts as a table: one line per debt, the arrow shows it opens */
+.debt-table th,.debt-table td{padding:6px 7px;font-size:12.5px;}
+.debt-line{cursor:pointer;}
+.debt-line:hover td{background:var(--surface2);}
+.debt-arrow{width:24px;text-align:center;font-size:16px;color:var(--muted);}
+.debt-detail > td{padding:8px 10px;}
+
+/* debts summary: two cards on top */
+.debt-summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+
+/* debts: phone shows name, invoice and remaining; mobile and date sit in the open line */
+@media (max-width:600px){ .debt-desk{display:none;} }
+.debt-summary .stat-card{padding:8px 12px;min-height:0;}
+.debt-summary .lbl{font-size:12px;}
+.debt-summary .val{display:inline;font-size:17px;white-space:nowrap;margin-inline-start:6px;}
+
+/* debts on the phone: fixed widths so the remaining amount and the arrow stay on screen */
+@media (max-width:600px){
+  .debt-table{table-layout:fixed;width:100%;min-width:0;}
+  .debt-table th{white-space:normal;}
+  .debt-table th:nth-child(1),.debt-table td:nth-child(1){width:36%;}
+  .debt-table th:nth-child(2),.debt-table td:nth-child(2){width:28%;}
+  .debt-table th:nth-child(5),.debt-table td:nth-child(5){width:26%;text-align:end;}
+  .debt-table th:nth-child(6),.debt-table td:nth-child(6){width:10%;}
+  .debt-summary .val{font-size:15px;}
+}
+
+/* phone: the global 760px minimum is dropped so tables fit the screen (the desktop keeps it) */
+@media (max-width:600px){ table{min-width:0;} }
+
+/* one shared rule: on the phone the columns that move under the line are hidden; they show in the open line */
+.debt-phone-only{display:none;}
+@media (max-width:600px){ .inv-desk{display:none !important;} .debt-phone-only{display:block;} }
+
+/* invoice log: the line is number, customer, remaining and the arrow; details open under it */
+.inv-facts{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:12.5px;margin-bottom:4px;}
+.inv-facts > div{word-break:break-word;}
+@media (max-width:600px){
+  .inv-table{table-layout:fixed;width:100%;min-width:0;}
+  .inv-table th{white-space:normal;}
+  .inv-table th:nth-child(1),.inv-table td:nth-child(1){width:26%;}
+  .inv-table th:nth-child(2),.inv-table td:nth-child(2){width:40%;}
+  .inv-table th:nth-child(6),.inv-table td:nth-child(6){width:22%;text-align:end;}
+  .inv-table th:last-child,.inv-table td:last-child{width:12%;}
+}
+
+/* distribution lists: the same line-and-details pattern as the debts page */
+@media (max-width:600px){
+  .dist-table{table-layout:fixed;width:100%;min-width:0;}
+  .dist-table td{white-space:normal;}
+  .dist-table th{white-space:nowrap;}
+  .dist-table th:nth-child(1),.dist-table td:nth-child(1){width:28%;}
+  .dist-table th:nth-child(2),.dist-table td:nth-child(2){width:28%;}
+  .dist-table th:nth-child(4),.dist-table td:nth-child(4){width:30%;}
+  .dist-table th:last-child,.dist-table td:last-child{width:14%;text-align:end;}
+  .dist-table .badge{white-space:nowrap;}
+}
+
+/* expenses list: number, category, amount and the arrow on the phone */
+@media (max-width:600px){
+  .exp-table{table-layout:fixed;width:100%;min-width:0;}
+  .exp-table th,.exp-table td{white-space:normal;}
+  .exp-table th:nth-child(1),.exp-table td:nth-child(1){width:26%;}
+  .exp-table th:nth-child(3),.exp-table td:nth-child(3){width:36%;}
+  .exp-table th:nth-child(5),.exp-table td:nth-child(5){width:28%;}
+  .exp-table th:last-child,.exp-table td:last-child{width:10%;text-align:end;}
+  .exp-table td.amt-cell{white-space:nowrap;}
+}
+/* the deleted-expenses list on the phone: the same four columns, widths add up to the full table */
+@media (max-width:600px){
+  .del-table th:nth-child(1),.del-table td:nth-child(1){width:26%;}
+  .del-table th:nth-child(3),.del-table td:nth-child(3){width:36%;}
+  .del-table th:nth-child(4),.del-table td:nth-child(4){width:28%;}
+  .del-table th:last-child,.del-table td:last-child{width:10%;}
+  .del-table td.amt-cell{white-space:nowrap;}
+}
+
+/* amounts never break onto two lines */
+.amt-cell{white-space:nowrap;}
+
+/* items list: one line per item (code, name, available, arrow) on the phone; the card's fields open under it */
+.ic-detail{min-width:0;}
+@media (max-width:600px){
+  .ic-table{table-layout:fixed;width:100%;min-width:0;}
+  .ic-table th,.ic-table td{white-space:normal;}
+  .ic-table th:nth-child(1),.ic-table td:nth-child(1){width:14%;}
+  .ic-table th:nth-child(2),.ic-table td:nth-child(2){width:52%;}
+  .ic-table th:nth-child(4),.ic-table td:nth-child(4){width:24%;}
+  .ic-table th:last-child,.ic-table td:last-child{width:10%;text-align:end;}
+}
+/* items list: the column headers are bold like the header of the other lists; the available quantity stays on one line */
+.ic-table thead th{font-weight:700;font-size:13px;}
+.ic-table td.ic-avail{white-space:nowrap;}
+/* legacy stock list: name, count, status and the arrow on the phone; the badge never wraps */
+.leg-table .badge{white-space:nowrap;}
+@media (max-width:600px){
+  .leg-table{table-layout:fixed;width:100%;min-width:0;}
+  .leg-table th,.leg-table td{white-space:normal;}
+  .leg-table th:nth-child(1),.leg-table td:nth-child(1){width:42%;}
+  .leg-table th:nth-child(4),.leg-table td:nth-child(4){width:20%;}
+  .leg-table th:nth-child(6),.leg-table td:nth-child(6){width:28%;}
+  .leg-table th:last-child,.leg-table td:last-child{width:10%;text-align:end;}
+  .leg-table td.amt-cell{white-space:nowrap;}
+}
+/* legacy list on the computer: a delivered item with no notes has nothing under it, so no arrow and no empty row */
+@media (min-width:601px){ .leg-table tr.leg-empty-desk{cursor:default;} .leg-table tr.leg-empty-desk:hover td{background:none;} .leg-table tr.leg-empty-desk .debt-arrow{visibility:hidden;} .leg-table tr.debt-detail.leg-empty-desk{display:none !important;} }
+/* purchases list: number, supplier, total and the arrow on the phone; the rest and the buttons open under the line */
+@media (max-width:600px){
+  .pur-table{table-layout:fixed;width:100%;min-width:0;}
+  .pur-table td{white-space:normal;}
+  .pur-table th{white-space:nowrap;}
+  .pur-table th:nth-child(1),.pur-table td:nth-child(1){width:26%;}
+  .pur-table th:nth-child(4),.pur-table td:nth-child(4){width:38%;}
+  .pur-table th:nth-child(7),.pur-table td:nth-child(7){width:26%;}
+  .pur-table th:last-child,.pur-table td:last-child{width:10%;text-align:end;}
+}
+@media (min-width:601px){ .pur-table tr.debt-detail > td{padding:8px 10px;} }
+/* purchase returns list: date, supplier, value and arrow on the phone; the item, quantity and invoice numbers open under the line.
+   On the computer the arrow and the empty detail are hidden when there is nothing to open. */
+@media (max-width:600px){
+  .pret-table{table-layout:fixed;width:100%;min-width:0;}
+  .pret-table th,.pret-table td{white-space:normal;}
+  .pret-table th{white-space:nowrap;}
+  .pret-table th:nth-child(1),.pret-table td:nth-child(1){width:31%;white-space:nowrap;}
+  .pret-table th:nth-child(2),.pret-table td:nth-child(2){width:35%;}
+  .pret-table th:nth-child(5),.pret-table td:nth-child(5){width:24%;}
+  .pret-table th:last-child,.pret-table td:last-child{width:10%;text-align:end;}
+}
+@media (min-width:601px){
+  .pret-table tr.pret-line .debt-arrow{visibility:hidden;}
+  .pret-table tr.pret-line{cursor:default;}
+  .pret-table tr.pret-line:hover td{background:none;}
+  .pret-table tr.debt-detail.pret-desk-none{display:none !important;}
+}
+/* details: one fact per line, wrapping inside the row (no clipping on the phone) */
+.fact-line{white-space:normal;overflow-wrap:anywhere;line-height:1.7;}
+.fact-line label{display:inline-flex !important;align-items:center;gap:4px;}
+/* customers list: code, name, invoices and arrow on the phone; mobile, last invoice and loyalty open under the line, with the buttons */
+@media (max-width:600px){
+  .cust-table{table-layout:fixed;width:100%;min-width:0;}
+  .cust-table td{white-space:normal;}
+  .cust-table th{white-space:nowrap;}
+  .cust-table th:nth-child(1),.cust-table td:nth-child(1){width:16%;}
+  .cust-table th:nth-child(2),.cust-table td:nth-child(2){width:52%;}
+  .cust-table th:nth-child(5),.cust-table td:nth-child(5){width:22%;}
+  .cust-table th:last-child,.cust-table td:last-child{width:10%;text-align:end;}
+}
+.cust-table td.cust-code{white-space:nowrap;}
+/* sales lists: the main columns and the arrow on the phone; the rest opens under the line; on the computer a row with nothing to open has no arrow */
+@media (max-width:600px){
+  .sales-table,.srt-table{table-layout:fixed;width:100%;min-width:0;}
+  .sales-table td,.srt-table td{white-space:normal;}
+  .sales-table th,.srt-table th{white-space:nowrap;}
+  .sales-table th:nth-child(1),.sales-table td:nth-child(1){width:20%;}
+  .sales-table th:nth-child(3),.sales-table td:nth-child(3){width:48%;}
+  .sales-table th:nth-child(4),.sales-table td:nth-child(4){width:22%;}
+  .sales-table th:last-child,.sales-table td:last-child{width:10%;text-align:end;}
+  .srt-table th:nth-child(1),.srt-table td:nth-child(1){width:32%;white-space:nowrap;}
+  .srt-table th:nth-child(2),.srt-table td:nth-child(2){width:24%;padding-inline-start:16px;}
+  .srt-table th:nth-child(4),.srt-table td:nth-child(4){width:34%;}
+  .srt-table th:last-child,.srt-table td:last-child{width:10%;text-align:end;}
+}
+@media (min-width:601px){
+  tr.line-desk-none .debt-arrow{visibility:hidden;}
+  tr.line-desk-none{cursor:default;}
+  tr.line-desk-none:hover td{background:none;}
+  tr.debt-detail.line-desk-none{display:none !important;}
+}
+/* all-boxes list: box, balance and arrow on the phone; the user and the type open under the line */
+@media (max-width:600px){
+  .bal-table{table-layout:fixed;width:100%;min-width:0;}
+  .bal-table td{white-space:normal;}
+  .bal-table th{white-space:nowrap;}
+  .bal-table th:nth-child(2),.bal-table td:nth-child(2){width:52%;}
+  .bal-table th:nth-child(4),.bal-table td:nth-child(4){width:38%;}
+  .bal-table th:last-child,.bal-table td:last-child{width:10%;text-align:end;}
+}
+/* suppliers list: name, status and arrow on the phone; the supplier's card opens under the line */
+.sup-open{min-width:0;}
+@media (max-width:600px){
+  .sup-table{table-layout:fixed;width:100%;min-width:0;}
+  .sup-table td{white-space:normal;}
+  .sup-table th{white-space:nowrap;}
+  .sup-table th:nth-child(1),.sup-table td:nth-child(1){width:42%;}
+  .sup-table th:nth-child(2),.sup-table td:nth-child(2){width:14%;}
+  .sup-table th:nth-child(4),.sup-table td:nth-child(4){width:34%;white-space:nowrap;}
+  .sup-table th:last-child,.sup-table td:last-child{width:10%;text-align:end;}
+}
+.sup-open .tag{position:static !important;display:inline-block;margin:0 0 8px;}
+/* payroll: employees and movements as lines; the open employee's card and each movement's details open under the line */
+.pay-open td{background:var(--surface2);}
+@media (max-width:600px){
+  .pay-table{table-layout:fixed;width:100%;min-width:0;}
+  .pay-table td{white-space:normal;}
+  .pay-table th{white-space:nowrap;}
+  .pay-table th:nth-child(1),.pay-table td:nth-child(1){width:38%;}
+  .pay-table th:nth-child(2),.pay-table td:nth-child(2){width:24%;}
+  .pay-table th:nth-child(3),.pay-table td:nth-child(3){width:28%;white-space:nowrap;}
+  .pay-table th:last-child,.pay-table td:last-child{width:10%;text-align:end;}
+  .pay-table.pay-hist th:nth-child(1),.pay-table.pay-hist td:nth-child(1){width:44%;}
+  .pay-table.pay-hist th:nth-child(2),.pay-table.pay-hist td:nth-child(2){width:46%;white-space:nowrap;}
+}
+/* payroll: the open card stays inside the table width on the phone */
+.pay-table td[colspan] .row-2,.pay-table td[colspan] .row-3{grid-template-columns:minmax(0,1fr) !important;}
+.pay-table td[colspan] input,.pay-table td[colspan] select,.pay-table td[colspan] button{max-width:100%;min-width:0;box-sizing:border-box;}
+.pay-table td[colspan] .garment-card{margin:0;min-width:0;}
+/* closed months: month, invoiced and profit on the phone with the arrow; the rest and the print buttons open under the line */
+@media (max-width:600px){
+  .arc-table{table-layout:fixed;width:100%;min-width:0;}
+  .arc-table td{white-space:normal;}
+  .arc-table th{white-space:nowrap;}
+  .arc-table th:nth-child(1),.arc-table td:nth-child(1){width:34%;}
+  .arc-table th:nth-child(3),.arc-table td:nth-child(3){width:28%;white-space:nowrap;}
+  .arc-table th:nth-child(5),.arc-table td:nth-child(5){width:28%;white-space:nowrap;}
+  .arc-table th:last-child,.arc-table td:last-child{width:10%;text-align:end;}
+}
+/* invoice status search: number, status, total and arrow on the phone; the tailor, price, count, receipt and details button open under the line */
+@media (max-width:600px){
+  .srch-table{table-layout:fixed;width:100%;min-width:0;}
+  .srch-table td{white-space:normal;}
+  .srch-table th{white-space:nowrap;}
+  .srch-table th:nth-child(1),.srch-table td:nth-child(1){width:26%;}
+  .srch-table th:nth-child(3),.srch-table td:nth-child(3){width:34%;}
+  .srch-table th:nth-child(6),.srch-table td:nth-child(6){width:30%;white-space:nowrap;}
+  .srch-table th:last-child,.srch-table td:last-child{width:10%;text-align:end;}
+}
+@media (max-width:600px){
+  .avg-table{table-layout:fixed;width:100%;min-width:0;}
+  .avg-table td{white-space:normal;}
+  .avg-table th{white-space:nowrap;}
+  .avg-table th:nth-child(1),.avg-table td:nth-child(1){width:38%;}
+  .avg-table th:nth-child(2),.avg-table td:nth-child(2){width:22%;}
+  .avg-table th:nth-child(4),.avg-table td:nth-child(4){width:30%;white-space:nowrap;}
+  .avg-table th:last-child,.avg-table td:last-child{width:10%;text-align:end;}
+}
+/* best and slowest sellers: name, quantity and arrow on the phone; the type and revenue open under the line; dormant items keep their three columns */
+@media (max-width:600px){
+  .rank-table,.dorm-table{table-layout:fixed;width:100%;min-width:0;}
+  .rank-table td,.dorm-table td{white-space:normal;}
+  .rank-table th,.dorm-table th{white-space:nowrap;}
+  .rank-table th:nth-child(1),.rank-table td:nth-child(1){width:38%;}
+  .rank-table th:nth-child(3),.rank-table td:nth-child(3){width:26%;white-space:nowrap;}
+  .rank-table th:nth-child(4),.rank-table td:nth-child(4){width:26%;white-space:nowrap;}
+  .rank-table th:last-child,.rank-table td:last-child{width:10%;text-align:end;}
+  .dorm-table th:nth-child(1),.dorm-table td:nth-child(1){width:40%;}
+  .dorm-table th:nth-child(2),.dorm-table td:nth-child(2){width:30%;}
+  .dorm-table th:nth-child(3),.dorm-table td:nth-child(3){width:30%;}
+}
+/* on the computer a line with nothing to open takes no space for its arrow */
+@media (min-width:601px){ tr.line-desk-none > td.debt-arrow{width:0 !important;min-width:0 !important;padding:0 !important;border:0 !important;font-size:0 !important;overflow:hidden;} }
+/* on the computer a line with nothing to open does not react to a press: no hover, no highlight, no detail */
+@media (min-width:601px){ tr.line-desk-none{pointer-events:none;cursor:default;} tr.line-desk-none button, tr.line-desk-none select, tr.line-desk-none input, tr.line-desk-none a{pointer-events:auto;} }
+.lin-table thead th:last-child{width:0;padding:0;}
+.lin-table td{vertical-align:middle;}
+/* returns and deleted invoices: three key columns and the arrow on the phone; the rest opens under the line */
+@media (max-width:600px){
+  .ret-table,.del-inv-table{table-layout:fixed;width:100%;min-width:0;}
+  .ret-table td,.del-inv-table td{white-space:normal;}
+  .ret-table th,.del-inv-table th{white-space:nowrap;}
+  .ret-table th:nth-child(1),.ret-table td:nth-child(1){width:24%;}
+  .ret-table th:nth-child(3),.ret-table td:nth-child(3){width:30%;white-space:nowrap;}
+  .ret-table th:nth-child(5),.ret-table td:nth-child(5){width:36%;white-space:nowrap;}
+  .ret-table th:last-child,.ret-table td:last-child{width:10%;text-align:end;}
+  .del-inv-table th:nth-child(1),.del-inv-table td:nth-child(1){width:28%;}
+  .del-inv-table th:nth-child(2),.del-inv-table td:nth-child(2){width:34%;}
+  .del-inv-table th:nth-child(3),.del-inv-table td:nth-child(3){width:28%;white-space:nowrap;}
+  .del-inv-table th:last-child,.del-inv-table td:last-child{width:10%;text-align:end;}
+}
+/* expenses by sub-item: category, sub-item, total and arrow on the phone; count and voucher numbers open under the line */
+@media (max-width:600px){
+  .exs-table{table-layout:fixed;width:100%;min-width:0;}
+  .exs-table td{white-space:normal;}
+  .exs-table th{white-space:nowrap;}
+  .exs-table th:nth-child(1),.exs-table td:nth-child(1){width:26%;}
+  .exs-table th:nth-child(2),.exs-table td:nth-child(2){width:30%;}
+  .exs-table th:nth-child(4),.exs-table td:nth-child(4){width:34%;white-space:nowrap;}
+  .exs-table th:last-child,.exs-table td:last-child{width:10%;text-align:end;}
+}
+/* the facts under a line read from the right on the phone */
+.fact-line{text-align:right;}
+
+/* سجل التدقيق والحفظ: سطر لكل عملية، والتفاصيل تنفتح عند الضغط */
+@media (max-width:600px){
+  .aud-table, .wlog-table{table-layout:fixed;width:100%;}
+  .aud-table thead th:nth-child(1){width:40%;}
+  .aud-table thead th:nth-child(2){width:20%;}
+  .aud-table thead th:nth-child(3){width:30%;}
+  .aud-table thead th:nth-child(5){width:10%;padding:0;}
+  .wlog-table thead th:nth-child(2){width:55%;}
+  .wlog-table thead th:nth-child(3){width:35%;}
+  .wlog-table thead th:nth-child(5){width:10%;padding:0;}
+  .aud-table td, .wlog-table td{white-space:normal;}
+}
+
+/* صيانة خارجية: البطاقة تنفتح بالضغط تحت السطر، والتاريخ على سطر واحد */
+@media (max-width:600px){ .rep-table td{white-space:normal;} .rep-table td:first-child{white-space:nowrap;} }

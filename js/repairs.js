@@ -158,24 +158,21 @@ function renderRepairsList(){
   document.querySelectorAll(".repairs-filter-btn").forEach(b=> b.classList.toggle("btn-gold", b.dataset.f===repairsFilter));
   if(!list.length){ el.innerHTML = `<p class="sub">ما فيه صيانات${repairsFilter==="open"?" مفتوحة":""}.</p>`; return; }
   const tailors = state.users.filter(u=>u.role==="خياط");
-  el.innerHTML = list.slice(0,100).map(r=>{
+  // one line per repair (number, customer, what is still owed); the card opens under it when tapped, as on the other pages.
+  el.innerHTML = `<div class="table-wrap"><table class="rep-table lin-table"><thead><tr><th>الصيانة</th><th>المستفيد</th><th>المتبقي</th><th></th></tr></thead><tbody>${list.slice(0,100).map(r=>{
     const owed = repairRemaining(r), open = r.status==="استلام" || r.status==="جاهز";
     const payFields = open && owed>0.001 ? `<div class="row-3" style="margin-top:6px;">
         <div class="field"><label>كاش</label><input type="number" min="0" id="rpp-${r.id}-Cash" placeholder="0"></div>
         <div class="field"><label>شبكة</label><input type="number" min="0" id="rpp-${r.id}-Net" placeholder="0"></div>
         <div class="field"><label>رقم إيصال الشبكة</label><input type="text" id="rpp-${r.id}-Rec"></div>
       </div><div class="row-3"><div class="field"><label>نوع البطاقة</label><select id="rpp-${r.id}-Card" class="card-type-select">${cardTypeOptionsHtml()}</select></div></div>` : "";
-    return `<div class="garment-card" style="margin-bottom:8px;">
-      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-        <span class="tag">${repairLabel(r)} — ${esc(REPAIR_STATUS_LABELS[r.status]||r.status)}</span>
-        <span class="sub">${r.date}${r.expectedDate?` — التسليم المتوقع ${r.expectedDate}`:""}</span>
-      </div>
+    const body = `<p style="margin:4px 0;"><span class="sub">${ltrDates(r.date||"—")}${r.expectedDate?` — التسليم المتوقع ${ltrDates(r.expectedDate)}`:""}</span></p>
       <p style="margin:6px 0;"><b>${esc(r.customerName)}</b> — ${esc(r.customerMobile)} <a href="${waLink(r.customerMobile)}" target="_blank" class="icon-btn" title="واتساب"><i data-lucide="message-circle"></i></a></p>
       <p style="margin:4px 0;white-space:pre-line;">${esc(r.description)}</p>
       ${r.notes?`<p class="sub" style="margin:4px 0;">ملاحظات: ${esc(r.notes)}</p>`:""}
       <p style="margin:4px 0;">السعر: <b>${(r.price||0).toFixed(0)} ﷼</b> — المدفوع: ${repairPaid(r).toFixed(0)} ﷼ — <span style="color:${owed>0.001?"var(--loss)":"var(--profit)"};font-weight:700;">المتبقي: ${fmtSar(owed)} ﷼</span></p>
-      ${r.status==="استلام" ? `<div class="field" style="max-width:220px;"><label>الخياط</label><select id="rpt-${r.id}"><option value="">-- اختر --</option>${tailors.map(u=>`<option value="${esc(u.username)}" ${u.username===r.tailor?"selected":""}>${esc(u.username)}</option>`).join("")}</select></div>`
-        : `<p class="sub" style="margin:4px 0;">الخياط: ${esc(r.tailor||"—")}${r.readyDate?` — جاهز ${r.readyDate}`:""}${r.deliveredDate?` — تسلّم ${r.deliveredDate}`:""}${r.cancelledDate?` — انلغى ${r.cancelledDate}`:""}</p>`}
+      ${r.status==="استلام" ? `<div class="field" style="max-width:220px;"><label>الخياط</label><select id="rpt-${r.id}"><option value="">-- اختر --</option>${state.users.filter(u=>u.role==="خياط").map(u=>`<option value="${esc(u.username)}" ${u.username===r.tailor?"selected":""}>${esc(u.username)}</option>`).join("")}</select></div>`
+        : `<p class="sub" style="margin:4px 0;">الخياط: ${esc(r.tailor||"—")}${r.readyDate?` — جاهز ${ltrDates(r.readyDate)}`:""}${r.deliveredDate?` — تسلّم ${ltrDates(r.deliveredDate)}`:""}${r.cancelledDate?` — انلغى ${ltrDates(r.cancelledDate)}`:""}</p>`}
       ${payFields}
       <div class="actions-row" style="margin-top:6px;flex-wrap:wrap;gap:6px;">
         ${open && owed>0.001 ? `<button class="btn btn-ghost btn-sm" onclick="addRepairPayment('${r.id}')">تسجيل دفعة</button>` : ""}
@@ -184,9 +181,14 @@ function renderRepairsList(){
         <button class="btn btn-ghost btn-sm" onclick="printRepairReceipt('${r.id}')">إيصال المستفيد</button>
         <button class="btn btn-ghost btn-sm" onclick="printRepairTag('${r.id}')">بطاقة الثوب</button>
         ${open ? `<button class="btn btn-ghost btn-sm" style="color:var(--loss);" onclick="cancelRepair('${r.id}')">إلغاء</button>` : ""}
-      </div>
-    </div>`;
-  }).join("");
+      </div>`;
+    return `<tr class="debt-line" onclick="toggleDebtRow(this)">
+        <td style="white-space:nowrap;"><b>${repairLabel(r)}</b><div class="sub" style="font-size:11px;margin-top:2px;">${esc(REPAIR_STATUS_LABELS[r.status]||r.status)}</div></td>
+        <td>${esc(r.customerName)}</td>
+        <td class="amt-cell" style="font-weight:700;color:${owed>0.001?"var(--loss)":"var(--profit)"};">${fmtSar(owed)} ﷼</td>
+        <td class="debt-arrow">›</td></tr>
+      <tr class="debt-detail repair-detail" style="display:none;"><td colspan="4"><div class="repair-card">${body}</div></td></tr>`;
+  }).join("")}</tbody></table></div>`;
   refreshLucideIcons();
 }
 

@@ -139,9 +139,34 @@ function renderInvoiceLog(curInvoices){
       <td>${fmtSar(s)} ﷼${disc>0.004?`<br><span class="sub" style="font-size:10px;">قبل الخصم ${fmtSar(gross)} — خصم ${fmtSar(disc)}</span>`:""}</td><td>${fmtSar(paid)} ﷼</td><td>${fmtSar(rem)} ﷼</td>
       ${showProfit ? `<td>${profitCell}</td>` : ""}
       <td style="white-space:nowrap;"><button class="btn btn-gold btn-sm" onclick="openInvoiceFromLog('${inv.id}')" title="فتح الفاتورة: المراحل والدفعات والتسليم">فتح</button> ${isAdmin?`<button class="btn btn-ghost btn-sm" style="color:var(--gold-soft);border-color:var(--gold-soft);" onclick="editInvoice('${inv.id}')" title="تعديل الفاتورة">تعديل</button> <button class="btn btn-ghost btn-sm" onclick="createInvoiceReturn('${inv.id}')" title="تسجيل مرتجع">مرتجع</button>`:returnRequestButtonHtml(inv)}<button class="icon-btn" onclick="editInvoiceMeasurements('${inv.id}')" title="تعديل المقاس"><i data-lucide="ruler"></i></button><button class="icon-btn" onclick="printCustomerReceipt('${inv.id}')" title="طباعة فاتورة المستفيد"><i data-lucide="printer"></i></button><button class="icon-btn" onclick="shareReceiptViaWhatsApp('${inv.id}')" title="إرسال الفاتورة واتساب"><i data-lucide="send"></i></button>${inv.einvoice?`<button class="icon-btn" onclick="showEinvoiceDetails('${inv.id}')" title="بيانات الفوترة الإلكترونية"><i data-lucide="receipt"></i></button>`:""}</td>`;
-    body.appendChild(tr);
+    // one row per invoice like the debts page: the line shows the number, customer, remaining and an arrow;
+    // the rest (date, totals, profit, the actions and the item statuses) opens under it
+    const group=document.createElement("tbody"); group.className="debt-group";
+    const cells=[...tr.children]; const actionsCell=cells.pop();
+    // the actions move under the line (both screens); the profit cell keeps its number, its explanation goes under the line
+    const profitTd = showProfit ? cells[6] : null;
+    const profitHtml = profitTd ? profitTd.innerHTML : "";
+    const pNum = profitTd ? (profitTd.querySelector(":scope > span")||{outerHTML:"—"}).outerHTML : "";
+    const pNote = profitTd ? profitHtml.replace(/^\s*<span[^>]*>[\s\S]*?<\/span>/, "").trim() : "";
+    if(profitTd) profitTd.innerHTML = pNum;
+    [2,3,4].forEach(i=>cells[i]&&cells[i].classList.add("inv-desk"));
+    if(profitTd) profitTd.classList.add("inv-desk");
+    actionsCell.remove();
+    tr.classList.add("debt-line"); tr.setAttribute("onclick","toggleDebtRow(this)");
+    tr.appendChild(Object.assign(document.createElement("td"),{className:"debt-arrow", textContent:"›"}));
+    group.appendChild(tr);
     const badges = inv.garments.map(g=>{const st=STATUSES.find(x=>x.v===g.status);return `<span class="badge ${st.cls}">${st.label}${esc(g.tailor?" — "+g.tailor:"")}</span>`;}).join(" ");
-    const tr2=document.createElement("tr"); tr2.innerHTML=`<td colspan="${showProfit?8:7}" style="padding-top:0;padding-bottom:14px;">${badges}</td>`; body.appendChild(tr2);
+    const det=document.createElement("tr"); det.className="debt-detail"; det.style.display="none";
+    const phoneFacts = `<div class="debt-phone-only inv-facts">
+        <div><span class="sub">التاريخ</span> ${esc(inv.date||"—")}</div>
+        <div><span class="sub">إجمالي</span> ${cells[3]?cells[3].innerHTML:"—"}</div>
+        <div><span class="sub">مقبوض</span> ${cells[4]?cells[4].innerHTML:"—"}</div>
+        ${showProfit ? `<div><span class="sub">الربح</span> ${pNum}</div>` : ""}</div>`;
+    const profitNote = showProfit && pNote ? `<div class="inv-profit-note sub" style="font-size:11.5px;margin:4px 0;">${pNote}</div>` : "";
+    det.innerHTML = `<td colspan="${(showProfit?8:7)}"><div>${phoneFacts}${profitNote}<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;">${actionsCell.innerHTML}</div><div>${badges}</div></div></td>`;
+    group.appendChild(det);
+    // the rows go straight into the table body: a tbody inside the table body breaks the column alignment
+    [...group.children].forEach(r=>body.appendChild(r));
   });
 
   refreshLucideIcons();
@@ -737,19 +762,22 @@ function renderAlterationsLog(){
     });
   }
   if(!rows.length){ el.innerHTML = `<p class="sub">${query?"ما فيه نتائج مطابقة.":"ما فيه ثياب معادة للتعديل مسجّلة بعد."}</p>`; return; }
-  el.innerHTML = rows.map(a=>{
+  const cols = [
+    {h:"التعديل", vis:true}, {h:"الحالة", vis:true}, {h:"السبب", vis:false}, {h:"المتسبب", vis:false},
+    {h:"الخياط الأصلي", vis:false}, {h:"تاريخ الاستلام", vis:false}, {h:"ملاحظات / المقاسات", vis:false}, {h:"طباعة", vis:false}
+  ];
+  el.innerHTML = qcLineTable(cols, rows.map(a=>{
     const inv = state.invoices.find(i=>i.id===a.invoiceId);
     const garmentTailor = inv && inv.garments[a.garmentIndex] ? (inv.garments[a.garmentIndex].tailor||"—") : "—";
-    const statusTxt = a.status==="pending" ? `<span style="color:var(--gold-soft);">بانتظار الخياط</span>` : `<span style="color:var(--profit);">تم — ${a.dateCompleted}</span>`;
-    return `<div class="garment-card"><span class="tag">تعديل #${a.alterationNumber||"—"} — فاتورة ${a.invoiceNumber} — ثوب ${a.garmentIndex+1}</span>
-      <p class="sub" style="margin:6px 0;">السبب: ${esc(a.reason)} — المتسبب: ${esc(a.responsible)} — الخياط الأصلي: ${esc(garmentTailor)} — استُلم بتاريخ ${a.dateReceived}</p>
-      ${a.notes?`<p class="sub">ملاحظات: ${esc(a.notes)}</p>`:""}
-      <p>${statusTxt}</p>
-      ${(a.measurementChanges||[]).length ? `<p class="sub">تعديل المقاسات: ${a.measurementChanges.map(c=>`${esc(c.label)} ${c.from??"—"} ← ${c.to??"—"}`).join("، ")}</p>` : ""}
-      <div class="actions-row" style="margin-top:4px;"><button class="btn btn-ghost btn-sm" onclick="printAlterationInvoice('${a.id}')">طباعة فاتورة التعديل</button>
-      ${inv ? `<button class="btn btn-ghost btn-sm" onclick="printCuttingCard('${inv.id}', ${a.garmentIndex})">عرض كرت المقاسات</button>` : ""}</div>
-    </div>`;
-  }).join("");
+    const statusTxt = a.status==="pending" ? `<span style="color:var(--gold-soft);">بانتظار الخياط</span>` : `<span style="color:var(--profit);white-space:nowrap;">تم — <span dir="ltr" style="unicode-bidi:isolate;">${a.dateCompleted||"—"}</span></span>`;
+    const notesTxt = [a.notes?`ملاحظات: ${esc(a.notes)}`:"", (a.measurementChanges||[]).length ? `تعديل المقاسات: ${a.measurementChanges.map(c=>`${esc(c.label)} ${c.from??"—"} ← ${c.to??"—"}`).join("، ")}` : ""].filter(Boolean).join(" — ") || "—";
+    const btns = `<div class="actions-row" style="margin-top:0;"><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); printAlterationInvoice('${a.id}')">طباعة فاتورة التعديل</button>${inv ? `<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); printCuttingCard('${inv.id}', ${a.garmentIndex})">عرض كرت المقاسات</button>` : ""}</div>`;
+    return {
+      cells:[`<span style="white-space:nowrap;">#${a.alterationNumber||"—"} — ${esc(a.invoiceNumber)} — ثوب ${a.garmentIndex+1}</span>`, statusTxt,
+        esc(a.reason), esc(a.responsible), esc(garmentTailor), `<span style="white-space:nowrap;">${ltrDates(a.dateReceived||"—")}</span>`, notesTxt, btns],
+      detail:[`السبب: ${esc(a.reason)}`, `المتسبب: ${esc(a.responsible)}`, `الخياط الأصلي: ${esc(garmentTailor)}`, `استُلم بتاريخ: ${a.dateReceived||"—"}`, notesTxt!=="—"?notesTxt:"", btns]
+    };
+  }), "alter-log-table");
 }
 
 function addLegacyItem(){
@@ -823,15 +851,25 @@ async function confirmLegacyDeliver(){
   showToast(item.status==="تم التسليم" ? "تم تسليم كامل القطع" : `تم تسليم ${qty} — متبقي ${item.count-item.deliveredCount}`);
 }
 function renderLegacyItems(){
-  const pending = state.legacyItems.filter(x=>x.status!=="تم التسليم");
   const tbody=$("legacyBody");
+  // amounts as "1,250 ريال"
+  const money = v => Number(v||0).toLocaleString("en-US",{maximumFractionDigits:2}) + " ريال";
+  // one line per item (name, count, status, arrow); the mobile, description and remaining amount show under it on the phone,
+  // the notes show on both screens, and the delivery button shows under a line that is not delivered yet
   tbody.innerHTML = state.legacyItems.slice().reverse().map(x=>{
-    const remainingCount = x.count - (x.deliveredCount||0);
-    return `<tr>
-    <td>${esc(x.name)}</td><td>${esc(x.mobile)}</td><td>${esc(x.desc)}</td><td>${x.deliveredCount||0} / ${x.count}</td><td>${x.remaining?fmtSar(x.remaining)+" ﷼":"—"}</td>
-    <td><span class="badge ${x.status==="تم التسليم"?"b-done":"b-new"}">${x.status}</span></td>
-    <td>${x.status!=="تم التسليم"?`<button class="btn btn-ghost btn-sm" onclick="openLegacyDeliverModal('${x.id}')">تسليم</button>`:""}</td>
-  </tr>`;}).join("");
+    const done = x.status==="تم التسليم";
+    const hasNotes = !!(x.notes && String(x.notes).trim());
+    // a delivered item with no notes has nothing to open on the computer: no arrow and no empty space
+    const emptyOnDesk = done && !hasNotes;
+    const remainingTxt = x.remaining ? money(x.remaining) : "—";
+    const phoneFacts = `<div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`الجوال: ${esc(x.mobile)}`, `الوصف: ${esc(x.desc)}`, `متبقٍ: ${remainingTxt}`])}</div>`;
+    const notesLine = hasNotes ? `<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">ملاحظات: ${esc(x.notes)}</div>` : "";
+    const btn = !done ? `<button class="btn btn-ghost btn-sm" onclick="openLegacyDeliverModal('${x.id}')">تسليم</button>` : "";
+    return `<tr class="debt-line${emptyOnDesk?" leg-empty-desk":""}" onclick="toggleDebtRow(this)">
+    <td>${esc(x.name)}</td><td class="debt-desk">${esc(x.mobile)}</td><td class="debt-desk">${esc(x.desc)}</td><td>${x.deliveredCount||0} / ${x.count}</td><td class="debt-desk amt-cell">${remainingTxt}</td>
+    <td><span class="badge ${done?"b-done":"b-new"}">${x.status}</span></td><td class="debt-arrow">›</td>
+  </tr>
+  <tr class="debt-detail${emptyOnDesk?" leg-empty-desk":""}" style="display:none;"><td colspan="7">${phoneFacts}${notesLine}${btn}</td></tr>`;}).join("");
   $("legacyEmptyState").style.display = state.legacyItems.length?"none":"block";
 }
 function typeLabel(t){ return t==="cash"?"كاش":"شبكة"; }
@@ -908,6 +946,15 @@ async function qcReject(invId, idx){
   showToast(`تم رفض ثوب ${idx+1} وإرجاعه للخياط ${g.tailor}`);
   loadQcInvoice(inv.number);
 }
+// one line per row: the visible columns stay on the line, the rest (and the actions) open under it on the phone
+function qcLineTable(cols, rows, cls){
+  const head = cols.map(c=>`<th class="${c.vis?"":"debt-desk"}">${c.h}</th>`).join("");
+  const body = rows.map(r=>`<tr class="debt-line line-desk-none" onclick="toggleDebtRow(this)">${
+      cols.map((c,i)=>`<td class="${c.vis?"":"debt-desk"}">${r.cells[i]}</td>`).join("")
+    }<td class="debt-arrow">›</td></tr>
+    <tr class="debt-detail line-desk-none" style="display:none;"><td colspan="${cols.length+1}"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack(r.detail)}</div></td></tr>`).join("");
+  return `<div class="table-wrap"><table class="${cls} lin-table"><thead><tr>${head}<th></th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
 function renderQcTab(){
   if(!$("qcQueue") || !currentUser) return;
   const on = !!state.settings.qcEnabled;
@@ -915,9 +962,12 @@ function renderQcTab(){
   $("qcWorkArea").style.display = on ? "" : "none";
   if(!on) return;
   const waiting = qcAwaitingGarments();
-  $("qcQueue").innerHTML = waiting.length ? `<div class="table-wrap"><table><thead><tr><th>الفاتورة</th><th>الثوب</th><th>الخياط</th><th>تم التفصيل</th><th></th></tr></thead><tbody>${
-    waiting.map(({inv,g,idx})=>`<tr><td>${esc(inv.number)}</td><td>${idx+1} — ${esc(g.fabricType||"")}${g.qcRejections?` <span style="color:var(--gold-soft);">(بعد إصلاح)</span>`:""}</td><td>${esc(g.tailor||"—")}</td><td>${g.tailorCompletedDate||"—"}</td><td><button class="btn btn-ghost btn-sm" onclick="document.getElementById('qcInvNumber').value='${esc(inv.number)}'; loadQcInvoice('${esc(inv.number)}');">فحص</button></td></tr>`).join("")
-  }</tbody></table></div>` : `<p class="sub">ما فيه ثياب تنتظر الفحص.</p>`;
+  $("qcQueue").innerHTML = waiting.length ? qcLineTable([
+      {h:"الفاتورة", vis:true}, {h:"الثوب", vis:true}, {h:"الخياط", vis:false}, {h:"تم التفصيل", vis:false}, {h:"", vis:true}
+    ], waiting.map(({inv,g,idx})=>({
+      cells:[`<span style="white-space:nowrap;">${esc(inv.number)}</span>`, `${idx+1} — ${esc(g.fabricType||"")}${g.qcRejections?` <span style="color:var(--gold-soft);">(بعد إصلاح)</span>`:""}`, esc(g.tailor||"—"), esc(g.tailorCompletedDate||"—"), `<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); document.getElementById('qcInvNumber').value='${esc(inv.number)}'; loadQcInvoice('${esc(inv.number)}');">فحص</button>`],
+      detail:[`الخياط: ${esc(g.tailor||"—")}`, `تم التفصيل: ${g.tailorCompletedDate||"—"}`]
+    })), "qc-queue-table") : `<p class="sub">ما فيه ثياب تنتظر الفحص.</p>`;
   // per-tailor quality for the current month: garments checked, passed first time, rejections and top reason
   const month = todayStr().slice(0,7);
   const monthLog = state.qcLog.filter(l=>(l.date||"").slice(0,7)===month);
@@ -928,18 +978,28 @@ function renderQcTab(){
     else { t.rejects++; t.reasons[l.reason] = (t.reasons[l.reason]||0)+1; }
   });
   const tailors = Object.entries(byTailor);
-  $("qcTailorStats").innerHTML = tailors.length ? `<div class="table-wrap"><table><thead><tr><th>الخياط</th><th>اجتاز من أول مرة</th><th>اجتاز بعد إصلاح</th><th>مرات الرفض</th><th>نسبة الجودة</th><th>أكثر سبب رفض</th></tr></thead><tbody>${
-    tailors.map(([name,t])=>{
+  $("qcTailorStats").innerHTML = tailors.length ? qcLineTable([
+      {h:"الخياط", vis:true}, {h:"نسبة الجودة", vis:true}, {h:"اجتاز من أول مرة", vis:false}, {h:"اجتاز بعد إصلاح", vis:false}, {h:"مرات الرفض", vis:false}, {h:"أكثر سبب رفض", vis:false}
+    ], tailors.map(([name,t])=>{
       const passed = t.passFirst + t.passAfterRepair;
       const rate = passed ? Math.round(t.passFirst/passed*100) : 0;
       const top = Object.entries(t.reasons).sort((a,b)=>b[1]-a[1])[0];
-      return `<tr><td>${esc(name)}</td><td>${t.passFirst}</td><td>${t.passAfterRepair}</td><td>${t.rejects}</td><td>${passed?rate+"%":"—"}</td><td>${top?`${esc(top[0])} (${top[1]})`:"—"}</td></tr>`;
-    }).join("")
-  }</tbody></table></div><p class="sub" style="margin:6px 0 0;">نسبة الجودة = الثياب اللي اجتازت من أول مرة ÷ كل الثياب اللي اجتازت هذا الشهر.</p>` : `<p class="sub">ما فيه عمليات فحص هذا الشهر بعد.</p>`;
+      return {
+        cells:[esc(name), passed?rate+"%":"—", t.passFirst, t.passAfterRepair, t.rejects, top?`${esc(top[0])} (${top[1]})`:"—"],
+        detail:[`اجتاز من أول مرة: ${t.passFirst}`, `اجتاز بعد إصلاح: ${t.passAfterRepair}`, `مرات الرفض: ${t.rejects}`, `أكثر سبب رفض: ${top?`${esc(top[0])} (${top[1]})`:"—"}`]
+      };
+    }), "qc-tailor-table") + `<p class="sub" style="margin:6px 0 0;">نسبة الجودة = الثياب اللي اجتازت من أول مرة ÷ كل الثياب اللي اجتازت هذا الشهر.</p>` : `<p class="sub">ما فيه عمليات فحص هذا الشهر بعد.</p>`;
   const recent = state.qcLog.slice().reverse().slice(0,20);
-  $("qcLogView").innerHTML = recent.length ? `<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الفاتورة</th><th>الخياط</th><th>النتيجة</th><th>السبب / المتسبّب</th><th>الفاحص</th></tr></thead><tbody>${
-    recent.map(l=>`<tr><td>${l.date}</td><td>${esc(l.invoiceNumber)} (ثوب ${l.garmentIndex+1})</td><td>${esc(l.tailor||"—")}</td><td>${l.result==="pass"?`<span style="color:var(--profit);font-weight:700;">اجتاز</span>`:`<span style="color:var(--loss);font-weight:700;">مرفوض</span>`}</td><td>${l.result==="reject"?`${esc(l.reason)} — ${esc(l.responsible||"")}${l.notes?` (${esc(l.notes)})`:""}`:"—"}</td><td>${esc(l.by)}</td></tr>`).join("")
-  }</tbody></table></div>` : `<p class="sub">ما فيه عمليات فحص بعد.</p>`;
+  $("qcLogView").innerHTML = recent.length ? qcLineTable([
+      {h:"التاريخ", vis:true}, {h:"الفاتورة", vis:true}, {h:"النتيجة", vis:true}, {h:"الخياط", vis:false}, {h:"السبب / المتسبّب", vis:false}, {h:"الفاحص", vis:false}
+    ], recent.map(l=>{
+      const res = l.result==="pass" ? `<span style="color:var(--profit);font-weight:700;">اجتاز</span>` : `<span style="color:var(--loss);font-weight:700;">مرفوض</span>`;
+      const why = l.result==="reject" ? `${esc(l.reason)} — ${esc(l.responsible||"")}${l.notes?` (${esc(l.notes)})`:""}` : "—";
+      return {
+        cells:[l.date, `<span style="white-space:nowrap;">${esc(l.invoiceNumber)} (ثوب ${l.garmentIndex+1})</span>`, res, esc(l.tailor||"—"), why, esc(l.by)],
+        detail:[`الخياط: ${esc(l.tailor||"—")}`, `السبب / المتسبّب: ${why}`, `الفاحص: ${esc(l.by)}`]
+      };
+    }), "qc-log-table") : `<p class="sub">ما فيه عمليات فحص بعد.</p>`;
 }
 // the tailor's own list of garments sent back to them for repair
 function renderTailorQcReturns(){

@@ -322,6 +322,56 @@ function esc(s){ if(s===undefined||s===null) return ""; return String(s).replace
 // hit the first one (e.g. a second transfer could never be accepted or rejected: money stuck in transit)
 function newId(){ return Date.now()+"-"+Math.random().toString(36).slice(2,8); }
 function fmtSar(n){ n = n||0; return Number.isInteger(Math.round(n*100)/100) ? n.toFixed(0) : n.toFixed(2); }
+// the Saudi riyal symbol (official SVG from SAMA: sama.gov.sa/ar-sa/Currency/Documents/Saudi_Riyal_Symbol-2.svg),
+// drawn inline so it shows the same on phones, computers and in "طباعة / حفظ PDF" without depending on a font
+const SAR_SYMBOL_PATHS = [
+  "M699.62,1113.02h0c-20.06,44.48-33.32,92.75-38.4,143.37l424.51-90.24c20.06-44.47,33.31-92.75,38.4-143.37l-424.51,90.24Z",
+  "M1085.73,895.8c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.33v-135.2l292.27-62.11c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.27V66.13c-50.67,28.45-95.67,66.32-132.25,110.99v403.35l-132.25,28.11V0c-50.67,28.44-95.67,66.32-132.25,110.99v525.69l-295.91,62.88c-20.06,44.47-33.33,92.75-38.42,143.37l334.33-71.05v170.26l-358.3,76.14c-20.06,44.47-33.32,92.75-38.4,143.37l375.04-79.7c30.53-6.35,56.77-24.4,73.83-49.24l68.78-101.97v-.02c7.14-10.55,11.3-23.27,11.3-36.97v-149.98l132.25-28.11v270.4l424.53-90.28Z"
+];
+// the facts under a list line: one fact per line, so nothing runs off to the side on the phone
+// a date keeps its order (2026-12-14) even inside a right-to-left line
+function ltrDates(t){ return String(t).replace(/(\d{4}-\d{2}-\d{2}(?:\s\d{2}:\d{2})?)/g, '<span dir="ltr" style="unicode-bidi:isolate;">$1</span>'); }
+function factStack(parts){ return parts.filter(p=>p!==""&&p!=null).map(t=>`<div class="fact-line">${ltrDates(t)}</div>`).join(""); }
+function sarSymbolSvg(){
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1124.14 1256.39" role="img" aria-label="ريال" style="width:.7em;height:.78em;fill:currentColor;vertical-align:-.04em;">${SAR_SYMBOL_PATHS.map(d=>`<path d="${d}"/>`).join("")}</svg>`;
+}
+// turns "1250 ﷼" and "1250 ريال" inside a DOM element into "1,250" + the symbol, kept on one line (number first, symbol after it)
+function decorateRiyalIn(root){
+  if(!root) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const hits = [];
+  while(walker.nextNode()){ const t = walker.currentNode; if(/\d\s*(?:﷼|ريال)/.test(t.nodeValue)) hits.push(t); }
+  hits.forEach(t=>{
+    const re = /(-?\d[\d,]*(?:\.\d+)?)\s*(?:﷼|ريال)/g;
+    const s = t.nodeValue, frag = document.createDocumentFragment();
+    let last = 0, m;
+    while((m = re.exec(s))){
+      const raw = m[1].replace(/,/g,""), num0 = Number(raw), dec = Number.isInteger(num0) ? 0 : (raw.split(".")[1]||"").length; // 3501.00 shows as 3,501
+      frag.append(s.slice(last, m.index));
+      const span = document.createElement("span");
+      span.className = "sar-amt";
+      span.setAttribute("dir","ltr");
+      span.setAttribute("style","display:inline-flex;align-items:center;direction:ltr;white-space:nowrap;"); // a flex row keeps the number before the symbol in every box, whatever the surrounding direction
+      span.textContent = Number(raw).toLocaleString("en-US",{minimumFractionDigits:dec, maximumFractionDigits:dec}) + "\u00A0"; // a real space before the symbol
+      span.insertAdjacentHTML("beforeend", sarSymbolSvg());
+      frag.append(span);
+      last = re.lastIndex;
+    }
+    frag.append(s.slice(last));
+    t.replaceWith(frag);
+  });
+}
+// the list screens that show amounts with the symbol; they are re-decorated whenever their content is redrawn
+const RIYAL_WATCH_IDS = ["tab-customerDebts","tab-repairs","tab-report-shopDebts","tab-report-missingReceipt","tab-invoicesList","tab-distribution","tab-itemCards","tab-legacy","tab-purchases","tab-purchaseReturns","tab-salesInvoice","tab-balances","tab-suppliers","tab-payroll","tab-archive","tab-report-search","tab-report-salesRanking","tab-report-garmentInventory","tab-report-noFabricWage","tab-report-tailorMonthly","tab-report-expenseSubItems","expensesBody","deletedExpensesView"];
+function startRiyalWatch(){
+  RIYAL_WATCH_IDS.forEach(id=>{
+    const el = document.getElementById(id);
+    if(!el) return;
+    decorateRiyalIn(el);
+    new MutationObserver(()=> decorateRiyalIn(el)).observe(el, {childList:true, subtree:true, characterData:true});
+  });
+}
+if(typeof window!=="undefined") window.addEventListener("DOMContentLoaded", startRiyalWatch);
 // shared anatomical overlay positions for collar/chest-pocket/jabzour/cufflink images on the front
 // mannequin -- used by both the on-screen measurement-card preview and the printed cutting card,
 // so the two always stay visually in sync.
