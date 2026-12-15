@@ -336,40 +336,61 @@ function sarSymbolSvg(){
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1124.14 1256.39" role="img" aria-label="ريال" style="width:.7em;height:.78em;fill:currentColor;vertical-align:-.04em;">${SAR_SYMBOL_PATHS.map(d=>`<path d="${d}"/>`).join("")}</svg>`;
 }
 // turns "1250 ﷼" and "1250 ريال" inside a DOM element into "1,250" + the symbol, kept on one line (number first, symbol after it)
+// elements whose text is never changed: form fields, scripts, and the WhatsApp parts of the screens
+const RIYAL_SKIP_SEL = "input,textarea,select,option,script,style,[id*='Wa'],[id^='wa' i],[id*='WhatsApp' i],[class*='whatsapp' i]";
+function riyalWordHtml(){ return `<span class="sar-word" dir="ltr" style="display:inline-flex;align-items:center;direction:ltr;white-space:nowrap;">${sarSymbolSvg()}</span>`; }
+// "1250 ﷼" / "1250 ريال" -> number + symbol; a standalone "ريال" (as in "(ريال)" in a label) -> the symbol alone
 function decorateRiyalIn(root){
   if(!root) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const hits = [];
-  while(walker.nextNode()){ const t = walker.currentNode; if(/\d\s*(?:﷼|ريال)/.test(t.nodeValue)) hits.push(t); }
+  while(walker.nextNode()){ const t = walker.currentNode; if(/ريال|﷼/.test(t.nodeValue) && !(t.parentElement && t.parentElement.closest(RIYAL_SKIP_SEL))) hits.push(t); }
   hits.forEach(t=>{
-    const re = /(-?\d[\d,]*(?:\.\d+)?)\s*(?:﷼|ريال)/g;
+    const numRe = /(-?\d[\d,]*(?:\.\d+)?)\s*(?:﷼|ريال)/g;
     const s = t.nodeValue, frag = document.createDocumentFragment();
     let last = 0, m;
-    while((m = re.exec(s))){
+    while((m = numRe.exec(s))){
       const raw = m[1].replace(/,/g,""), num0 = Number(raw), dec = Number.isInteger(num0) ? 0 : (raw.split(".")[1]||"").length; // 3501.00 shows as 3,501
-      frag.append(s.slice(last, m.index));
+      frag.append(wordPass(s.slice(last, m.index)));
       const span = document.createElement("span");
       span.className = "sar-amt";
       span.setAttribute("dir","ltr");
       span.setAttribute("style","display:inline-flex;align-items:center;direction:ltr;white-space:nowrap;"); // a flex row keeps the number before the symbol in every box, whatever the surrounding direction
-      span.textContent = Number(raw).toLocaleString("en-US",{minimumFractionDigits:dec, maximumFractionDigits:dec}) + "\u00A0"; // a real space before the symbol
+      span.textContent = Number(raw).toLocaleString("en-US",{minimumFractionDigits:dec, maximumFractionDigits:dec}) + " "; // a real space before the symbol
       span.insertAdjacentHTML("beforeend", sarSymbolSvg());
       frag.append(span);
-      last = re.lastIndex;
+      last = numRe.lastIndex;
     }
-    frag.append(s.slice(last));
+    frag.append(wordPass(s.slice(last)));
     t.replaceWith(frag);
   });
 }
-// the list screens that show amounts with the symbol; they are re-decorated whenever their content is redrawn
-const RIYAL_WATCH_IDS = ["tab-customerDebts","tab-invoice","invSideSummary","tab-repairs","tab-report-shopDebts","tab-report-missingReceipt","tab-invoicesList","tab-distribution","tab-itemCards","tab-legacy","tab-purchases","tab-purchaseReturns","tab-salesInvoice","tab-balances","tab-suppliers","tab-payroll","tab-archive","tab-report-search","tab-report-salesRanking","tab-report-garmentInventory","tab-report-noFabricWage","tab-report-tailorMonthly","tab-report-expenseSubItems","expensesBody","deletedExpensesView"];
+// the rest of a text piece: every standalone word "ريال" becomes the symbol
+function wordPass(str){
+  const frag = document.createDocumentFragment();
+  const re = /(?:ريال(?![؀-ۿ])|﷼)/g;
+  let last = 0, m;
+  while((m = re.exec(str))){
+    frag.append(str.slice(last, m.index));
+    const tpl = document.createElement("template"); tpl.innerHTML = riyalWordHtml();
+    frag.append(tpl.content);
+    last = re.lastIndex;
+  }
+  frag.append(str.slice(last));
+  return frag;
+}
+// the whole program: anything drawn now or later (lists, labels, toasts, banners) gets the symbol, WhatsApp parts excluded
 function startRiyalWatch(){
-  RIYAL_WATCH_IDS.forEach(id=>{
-    const el = document.getElementById(id);
-    if(!el) return;
-    decorateRiyalIn(el);
-    new MutationObserver(()=> decorateRiyalIn(el)).observe(el, {childList:true, subtree:true, characterData:true});
-  });
+  decorateRiyalIn(document.body);
+  new MutationObserver(records=>{
+    records.forEach(r=>{
+      if(r.type==="characterData"){ if(r.target.parentElement) decorateRiyalIn(r.target.parentElement); return; }
+      r.addedNodes.forEach(n=>{
+        if(n.nodeType===Node.TEXT_NODE){ if(n.parentElement) decorateRiyalIn(n.parentElement); }
+        else if(n.nodeType===Node.ELEMENT_NODE) decorateRiyalIn(n);
+      });
+    });
+  }).observe(document.body, {childList:true, subtree:true, characterData:true});
 }
 if(typeof window!=="undefined") window.addEventListener("DOMContentLoaded", startRiyalWatch);
 // shared anatomical overlay positions for collar/chest-pocket/jabzour/cufflink images on the front

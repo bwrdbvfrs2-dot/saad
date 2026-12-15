@@ -173,7 +173,7 @@ function renderCustomers(){
     }
     // one line per customer (code, name, invoices, arrow); the mobile, last invoice and loyalty show under the line on the phone,
     // and the report / WhatsApp buttons show under it on both screens
-    const reportBtn = `<button class="btn btn-ghost btn-sm" onclick="showCustomerReport('${c.mobile}','${esc(c.name).replace(/'/g,"\\'")}')">تقرير المستفيد</button>`;
+    const reportBtn = `<button class="btn btn-ghost btn-sm" onclick="showCustomerReport('${c.mobile}','${esc(c.name).replace(/'/g,"\\'")}', this)">تقرير المستفيد</button>`;
     const waIcon = c.mobile ? `<a href="${waLink(c.mobile)}" target="_blank" class="icon-btn" title="فتح واتساب"><i data-lucide="message-circle"></i></a>` : "";
     html.push(`<tr class="debt-line" onclick="toggleDebtRow(this)"><td class="cust-code">${esc(displayCode)}</td><td>${esc(c.name)}</td><td class="debt-desk">${esc(c.mobile)}</td><td class="debt-desk">${c.lastDate||"—"}</td><td>${c.count}</td><td class="debt-desk">${tierCell}</td><td class="debt-arrow">›</td></tr>
       <tr class="debt-detail" style="display:none;"><td colspan="7"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([`الجوال: ${esc(c.mobile)}`, `آخر فاتورة: ${c.lastDate||"—"}`, `الولاء: ${tierCell}`])}</div><div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${factStack([loyaltyDetail])}</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">${reportBtn}${waIcon}${waBtn}</div></td></tr>`);
@@ -197,9 +197,26 @@ function saveCustomerNotes(mobile){
   saveState();
   showToast("تم حفظ الملاحظات");
 }
-function showCustomerReport(mobile, filterName){
+// the report opens inside the customer's own open details (same way the debts page opens its payment panel)
+function customerReportTarget(btn){
+  const detail = btn && btn.closest ? btn.closest("tr.debt-detail") : null;
+  if(!detail) return $("customerReportView");
+  const line = detail.previousElementSibling;
+  detail.style.display = "";
+  if(line && line.classList.contains("debt-line")) line.classList.add("open");
+  let box = detail.querySelector(".cust-report-box");
+  if(!box){
+    box = document.createElement("div");
+    box.className = "cust-report-box";
+    box.style.cssText = "margin-top:10px;border-top:1px dashed var(--border);padding-top:10px;";
+    detail.querySelector("td").appendChild(box);
+  }
+  return box;
+}
+function showCustomerReport(mobile, filterName, btn){
   const invs = state.invoices.filter(i=>(i.customerMobile||"").trim()===mobile && (!filterName || i.customerName===filterName));
-  if(!invs.length){ $("customerReportView").innerHTML=`<p class="sub">ما فيه فواتير لهذا المستفيد.</p>`; return; }
+  const target = customerReportTarget(btn);
+  if(!invs.length){ target.innerHTML=`<p class="sub">ما فيه فواتير لهذا المستفيد.</p>`; target.scrollIntoView({behavior:"smooth", block:"nearest"}); return; }
   const name = filterName || invs.find(i=>i.customerName)?.customerName || "—";
   let totalSale=0, totalPaid=0, totalDiscount=0, totalRemaining=0;
   const cust = findCustomerByMobile(mobile);
@@ -245,8 +262,12 @@ function showCustomerReport(mobile, filterName){
   });
   html += `<div class="remaining-box"><span>إجمالي كل الفواتير: ${totalSale.toFixed(0)} ﷼ — إجمالي المدفوع: ${totalPaid.toFixed(0)} ﷼${totalDiscount?` — إجمالي الخصم: ${totalDiscount.toFixed(0)} ﷼`:""}</span><span class="amt">إجمالي المتبقي: ${totalRemaining.toFixed(0)} ﷼</span></div>`;
   html += notesHtml;
-  $("customerReportView").innerHTML = html;
+  target.innerHTML = html;
   refreshLucideIcons();
+  // bring the customer's own line into view, with the report right under it
+  const anchor = target.closest("tr.debt-detail") ? target.closest("tr.debt-detail").previousElementSibling : target;
+  (anchor || target).scrollIntoView({block:"start"});
+  window.scrollBy(0, -150); // room for the sticky header so the line stays visible
 }
 
 // ---------------- daily report ----------------

@@ -1842,6 +1842,17 @@ function boxButtonIcon(label, value){
   if(/كاش/.test(label)) return "💵";
   return "🏦";
 }
+// boxes hidden from the statement picker: owner no longer on the team, or no movement recorded at all
+function statementHiddenBoxIds(){
+  const out = new Set();
+  const used = new Set();
+  try{ collectBoxMovements().forEach(m=>{ if(m.boxId) used.add(m.boxId); }); }catch(e){}
+  (state.cashBoxes||[]).forEach(b=>{
+    const gone = b.owner && b.owner!=="shop" && !(state.users||[]).some(u=>u.username===b.owner);
+    if(gone || !used.has(b.id)) out.add(b.id);
+  });
+  return out;
+}
 function enhanceBoxButtons(){
   BOX_BUTTON_SELECTS.forEach(id=>{
     const sel = document.getElementById(id); if(!sel) return;
@@ -1854,8 +1865,15 @@ function enhanceBoxButtons(){
     }
     if(seg.dataset.sig !== sig){
       seg.dataset.sig = sig;
-      seg.innerHTML = opts.map(o=>`<button type="button" data-v="${esc(o.value)}"><i>${boxButtonIcon(o.textContent, o.value)}</i><span>${esc(o.textContent)}</span></button>`).join("");
-      seg.querySelectorAll("button").forEach(b=> b.addEventListener("click", ()=>{
+      // the statement picker hides boxes of people no longer on the team and boxes with no movement;
+      // they gather behind one "صناديق أخرى" button
+      const hideSet = sel.id==="boxStmtBox" ? statementHiddenBoxIds() : new Set();
+      const chip = o=>`<button type="button" data-v="${esc(o.value)}"${hideSet.has(o.value)?" hidden class=\"box-hid\"":""}><i>${boxButtonIcon(o.textContent, o.value)}</i><span>${esc(o.textContent)}</span></button>`;
+      const nHid = opts.filter(o=>hideSet.has(o.value)).length;
+      seg.innerHTML = opts.map(chip).join("") + (nHid ? `<button type="button" class="box-more-btn"><i>🗂</i><span>صناديق أخرى (${nHid})</span></button>` : "");
+      const more = seg.querySelector(".box-more-btn");
+      if(more) more.addEventListener("click", ()=>{ seg.querySelectorAll(".box-hid").forEach(h=> h.hidden = !h.hidden); });
+      seg.querySelectorAll("button[data-v]").forEach(b=> b.addEventListener("click", ()=>{
         sel.value = b.dataset.v; sel.dispatchEvent(new Event("change", {bubbles:true}));
         paintBoxSeg(sel);
       }));
