@@ -1252,6 +1252,8 @@ function applyRolePermissions(){
   const isQc = currentUser.role==="فاحص جودة";
   $("payrollToggleBtn").style.display = isAdmin ? "" : "none";
   $("itemImportWrap").style.display = isAdmin ? "" : "none";
+  // buttons marked adminOnly (like month close) are shown to the manager only
+  document.querySelectorAll(".adminOnly").forEach(el=>{ el.style.display = isAdmin ? "" : "none"; });
   SETTINGS_TABS.forEach(t=>{
     const el = $("adminOnly_"+t); if(el) el.style.display = isAdmin?"":"none";
   });

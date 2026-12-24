@@ -1231,7 +1231,7 @@ function wageReconciliationRows(monthLabel){
   const closed = isMonthClosed(monthLabel);
   return state.users.filter(u=>u.role==="خياط").map(u=>{
     let scanned=0, cancelled=0, zeroWage=0, expected=0, carried=0, carriedWage=0, paidElsewhere=0, pendingOut=0, pendingOutWage=0;
-    const pendingDays = {}, carriedFrom = {};
+    const pendingDays = {}, carriedFrom = {}, carriedInvs = new Set();
     state.invoices.forEach(inv=> inv.garments.forEach(g=>{
       if(g.tailor!==u.username) return;
       const sd = garmentSewnDate(g);
@@ -1245,7 +1245,7 @@ function wageReconciliationRows(monthLabel){
         // its wage goes with the current month's entitlement
         else if(closed && !g.wagePaidOut){ pendingOut++; pendingOutWage += w; pendingDays[sd] = (pendingDays[sd]||0)+1; }
       } else if(g.status!=="ملغي" && sd && (closed ? g.wagePaidMonth===monthLabel : (tailorWageCountsIn(g, monthLabel) && !garmentWagePaidElsewhere(g, monthLabel)))){
-        carried++; carriedWage += tailorWageFor(g); carriedFrom[sd] = (carriedFrom[sd]||0)+1;
+        carried++; carriedWage += tailorWageFor(g); carriedFrom[sd] = (carriedFrom[sd]||0)+1; carriedInvs.add(inv.number);
       }
     }));
     const unscanned = unscannedSewnGarments().filter(x=>x.g.tailor===u.username).length;
@@ -1257,13 +1257,14 @@ function wageReconciliationRows(monthLabel){
       const ent = computeEmployeeEntitlement(u, monthLabel);
       counted = ent.garmentCount; wage = ent.commission - (ent.repairWages||0); label = "المحسوب لين الآن";
     }
+    const carriedInvsArr = [...carriedInvs];
     const reasons = [];
     if(cancelled) reasons.push(`${cancelled} ملغي (بدون أجرة)`);
     if(zeroWage) reasons.push(`${zeroWage} أجرته صفر — حدّد أجرة الخياط من إعدادات المستخدمين`);
     const daysTxt = o=> Object.keys(o).sort().map(d=> `${d}${o[d]>1?` ×${o[d]}`:""}`).join("، ");
     if(paidElsewhere) reasons.push(`${paidElsewhere} انصرفت أجرته بشهر ثاني`);
     if(pendingOut) reasons.push(`${pendingOut} ما دخلت باستحقاق الشهر (سُجّلت بعد الإقفال أو اعتُمدت لاحقاً) — أجرتها ${fmtSar(pendingOutWage)} ﷼ تنضاف على استحقاق ${monthDisplay(state.settings.currentMonth)} — تواريخ تفصيلها: ${daysTxt(pendingDays)}`);
-    if(carried) reasons.push(`${carried} من شهر سابق انضافت هنا (${fmtSar(carriedWage)} ﷼) — تواريخ تفصيلها: ${daysTxt(carriedFrom)}`);
+    if(carried) reasons.push(carriedDetailTxt({n:carried, amt:carriedWage, days:carriedFrom, invs:carriedInvsArr}));
     if(unscanned) reasons.push(`${unscanned} بدون تسجيل الخياط (فوق)`);
     // explained differences (pending carry-over) still show their reason, but don't count as a mismatch
     const ok = counted === scanned - paidElsewhere - pendingOut + carried && !zeroWage && !unscanned;
@@ -1344,9 +1345,12 @@ function payrollCardHtml(u, balance){
         <tr class="debt-detail" style="display:none;"><td colspan="5"><div class="debt-phone-only" style="font-size:12px;color:var(--muted);">${factStack([`التاريخ: ${e.date}`, e.note?`ملاحظة: ${esc(e.note)}`:""])}</div>${printBtn?`<div>${printBtn}</div>`:""}</td></tr>`;
     }).join("")}</tbody></table></div>` : `<p class="sub">ما فيه حركات بعد.</p>`;
   const adv = advanceEligibility(u.username);
+  const carried = u.role==="خياط" ? carriedWagesFor(u.username) : {n:0, amt:0};
+  const carriedHtml = carried.n ? `<p class="sub" style="margin:6px 0;">${carriedDetailTxt(carried)}</p>` : "";
   return `<div class="garment-card">
       <span class="tag">${esc(u.username)} — ${esc(u.role)}</span>
       <p style="margin:6px 0;font-weight:700;color:${balance>0?'var(--loss)':'var(--profit)'};">المستحق له: ${fmtSar(balance)} ﷼</p>
+      ${carriedHtml}
       <p class="sub" style="margin:0 0 6px;color:${adv.ok?"var(--profit)":"var(--muted)"};">${adv.ok ? `السلفة متاحة (حتى ${fmtSar(adv.balance)} ﷼)` : `السلفة غير متاحة: ${esc(adv.msg)}`}${u.joinedDate?` — بداية العمل ${u.joinedDate}`:""}</p>
       <div class="row-3">
         <div class="field"><label>نوع الحركة</label><select class="pr-type" data-user="${u.username}"><option value="payment">دفعة راتب</option><option value="advance">سلفة</option><option value="deduction">خصم</option></select></div>
