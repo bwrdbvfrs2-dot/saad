@@ -831,6 +831,22 @@ function renderStuckInvoicesReportInto(targetId){
   `;
   refreshLucideIcons();
 }
+// the thobes sewn in an earlier month whose wage is paid in this month (the earlier month was closed without it)
+function carriedIntoMonthFor(username, monthLabel){
+  let n = 0, amt = 0; const days = {}, invs = new Set();
+  state.invoices.forEach(inv=> inv.garments.forEach(g=>{
+    if(g.tailor!==username || g.status==="ملغي") return;
+    const sd = garmentSewnDate(g); if(!sd || sd.slice(0,7)===monthLabel) return;
+    if(!tailorWageCountsIn(g, monthLabel) || garmentWagePaidElsewhere(g, monthLabel)) return;
+    n++; amt += tailorWageFor(g); days[sd] = (days[sd]||0)+1; invs.add(inv.number);
+  }));
+  return {n, amt, days, invs: [...invs]};
+}
+// one line of details for carried thobes: count, wage, the days they were sewn and the invoices they belong to
+function carriedDetailTxt(c){
+  const dayList = Object.keys(c.days).sort().map(d=>`${d}${c.days[d]>1?` ×${c.days[d]}`:""}`).join("، ");
+  return `منتقلة من شهر سابق: <b>${c.n} ثياب</b> — ${fmtSar(c.amt)} ﷼ — عدد أيام التفصيل: ${Object.keys(c.days).length} (${dayList}) — فواتير: ${c.invs.map(n=>"#"+esc(String(n))).join("، ")}`;
+}
 function buildTailorMonthlyReport(username, monthLabel){
   if(!username) return `<p class="sub">اختر خياط.</p>`;
   const rows = [];
@@ -845,16 +861,19 @@ function buildTailorMonthlyReport(username, monthLabel){
     if(matching.length){ rows.push({inv, count:matching.length}); totalGarments += matching.length; }
   });
   const cancelledNote = cancelled.length ? `<p class="sub" style="margin-top:6px;color:var(--loss);">ثياب ملغاة بدون أجر: ${cancelled.length} (فاتورة ${[...new Set(cancelled)].map(n=>"#"+esc(n)).join("، ")}) — أي ثوب يُلغى قبل إقفال الشهر ما يُصرف عليه أجر حتى لو تمت خياطته.</p>` : "";
-  if(!rows.length) return `<p class="sub">ما فيه ثياب فصّلها ${esc(username)} في ${monthDisplay(monthLabel)}.</p>` + cancelledNote;
+  if(!rows.length){ const c0 = carriedIntoMonthFor(username, monthLabel); return `<p class="sub">ما فيه ثياب فصّلها ${esc(username)} في ${monthDisplay(monthLabel)}.</p>` + (c0.n ? `<p class="sub" style="margin-top:6px;">${carriedDetailTxt(c0)}</p>` : "") + cancelledNote; }
   // the wage per invoice at the tailor's own rate (what the payroll pays), and its total
   const wageOf = inv=> inv.garments.filter(g=> g.tailor===username && g.tailorCompletedDate && g.tailorCompletedDate.slice(0,7)===monthLabel && g.status!=="ملغي" && g.status!=="قص" && g.status!=="جديد").reduce((a,g)=>a+tailorWageFor(g),0);
   const totalWage = rows.reduce((a,{inv})=>a+wageOf(inv),0);
+  // thobes carried in from an earlier month: their count and wage, with the days they were sewn
+  const carry = carriedIntoMonthFor(username, monthLabel);
+  const carryTxt = carry.n ? `<p class="sub" style="margin-top:6px;">${carriedDetailTxt(carry)}</p>` : "";
   // the day(s) the tailor scanned «تم التفصيل» for this invoice's thobes, next to the invoice date
   const sewnDays = inv=> [...new Set(inv.garments.filter(g=> g.tailor===username && g.tailorCompletedDate && g.tailorCompletedDate.slice(0,7)===monthLabel && g.status!=="ملغي").map(g=>g.tailorCompletedDate))].sort().join("، ");
   const tableRows = rows.map(({inv,count})=>`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${inv.date}</td><td>${sewnDays(inv)}</td><td>${count}</td><td>${fmtSar(wageOf(inv))} ﷼</td></tr>`).join("");
   return `<h3 style="margin:0 0 6px;font-size:15px;">تقرير الخياط ${esc(username)} — ${monthDisplay(monthLabel)}${isMonthClosed(monthLabel)?" (مقفل)":""}</h3>
     <div class="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>المستفيد</th><th>تاريخ الفاتورة</th><th>تاريخ «تم التفصيل»</th><th>عدد الثياب</th><th>الأجرة</th></tr></thead><tbody>${tableRows}</tbody>
-    <tfoot><tr style="font-weight:800;"><td colspan="4">الإجمالي — ${rows.length} فاتورة</td><td>${totalGarments}</td><td>${fmtSar(totalWage)} ﷼</td></tr></tfoot></table></div>` + cancelledNote;
+    <tfoot><tr style="font-weight:800;"><td colspan="4">الإجمالي — ${rows.length} فاتورة</td><td>${totalGarments}</td><td>${fmtSar(totalWage)} ﷼</td></tr></tfoot></table></div>` + carryTxt + cancelledNote;
 }
 function buildInvoiceStatusReport(inv){
   const rows = inv.garments.map((g,idx)=>{
@@ -1548,7 +1567,9 @@ async function performCloseMonth(){
     const lastDayOfMonth = new Date(y, mo, 0, 23, 59, 59, 999); // the month ends at 11:59:59 pm of its last day
     if(serverDate() <= lastDayOfMonth){ showToast("ما يمكن إقفال الشهر قبل انتهائه فعلياً — هذا متاح للمدير بس قبل نهاية الشهر"); return; }
   }
-  if(!await confirmWithPassword(`بيتم إقفال شهر ${monthDisplay(m)}:\n- يتجمّد تقرير أرباح/خسائر نهائي لهذا الشهر.\n- أي ثوب جاهز ما انسلّم يبقى بحالة "جاهز" وينتقل للشهر الجاي وينتقل لقائمة المتعثرة (الثياب اللي لسا بالإنتاج تكمل مرحلتها).\nأدخل كلمة مرورك للتأكيد.`)) return;
+  const late = thobesStillWithTailors();
+  const lateTxt = late.length ? `\n- ثياب لسا عند الخياط (إذا انتهى تفصيلها بعد الإقفال، أجرتها تنضاف للشهر الجاي) — ${late.length}:\n${late.slice(0,15).join("\n")}${late.length>15?"\n...":""}` : "";
+  if(!await confirmWithPassword(`بيتم إقفال شهر ${monthDisplay(m)}:\n- يتجمّد تقرير أرباح/خسائر نهائي لهذا الشهر.\n- أي ثوب جاهز ما انسلّم يبقى بحالة "جاهز" وينتقل للشهر الجاي وينتقل لقائمة المتعثرة (الثياب اللي لسا بالإنتاج تكمل مرحلتها).${lateTxt}\nأدخل كلمة مرورك للتأكيد.`)) return;
   // guard against a double-click (or a retry after a silent save failure) re-closing the same
   // month and re-running payroll a second time while the first close is still in flight
   const btn = $("closeMonthBtn");
@@ -1636,6 +1657,19 @@ function tailorWageCountsIn(g, monthLabel){
 }
 // a garment's wage is paid in exactly one month: once payroll has run for it, a later date change
 // (re-sewn after a failed check, then passed in a later month) must not pay it a second time
+// the thobes a tailor sewed in a month that is already closed without their wage: they count in the open month
+function carriedWagesFor(username){
+  const c = carriedIntoMonthFor(username, state.settings.currentMonth);
+  return {n: c.n, amt: c.amt, days: c.days, invs: c.invs};
+}
+// the thobes still with a tailor at the moment of closing: if they are sewn after the close, their wage goes to the next month
+function thobesStillWithTailors(){
+  const out = [];
+  state.invoices.forEach(inv=> inv.garments.forEach(g=>{
+    if(g.status==="قص" && g.tailor) out.push(`فاتورة ${inv.number} ثوب ${inv.garments.indexOf(g)+1} — ${g.tailor}`);
+  }));
+  return out;
+}
 function garmentWagePaidElsewhere(g, monthLabel){
   return !!(g.wagePaidOut && g.wagePaidMonth && g.wagePaidMonth!==monthLabel);
 }
