@@ -960,6 +960,45 @@ function capacityKpi(notSewn){
   return kpiCard("c-count","gauge","القدرة المتبقية للاستقبال", left<0 ? `متجاوز ${Math.abs(left)} ثوب` : `${left} ثوب`,
     `قدرة الشهر ${cap} − ما تفصّل ${notSewn}`, {...opt, valColor: left<0 ? "var(--loss)" : ""});
 }
+// garments balance for a month: what came in (carried from before + received this month) must equal what went out
+// (sewn this month + carried to the next month). A garment that doesn't balance is listed.
+function garmentBalanceFor(M){
+  const S = M + "-01";
+  const inM = d=> !!d && d.slice(0,7)===M;
+  const before = d=> !!d && d < S;
+  const after = d=> !!d && d.slice(0,7) > M;
+  let carriedIn=0, received=0, sewnIn=0, carriedOut=0;
+  const unbalanced = [];
+  state.invoices.forEach(inv=> (inv.garments||[]).forEach((g,idx)=>{
+    if(g.status==="ملغي") return;
+    const rd = inv.date || null, sd = garmentSewnDate(g);
+    if(!rd) return;
+    const cIn = before(rd) && (!sd || sd >= S) ? 1 : 0;
+    const rec = inM(rd) ? 1 : 0;
+    const sIn = inM(sd) ? 1 : 0;
+    const cOut = rd.slice(0,7) <= M && (!sd || after(sd)) ? 1 : 0;
+    carriedIn += cIn; received += rec; sewnIn += sIn; carriedOut += cOut;
+    if(cIn+rec !== sIn+cOut) unbalanced.push({inv, idx, tailor: g.tailor||"—"});
+  }));
+  return {carriedIn, received, sewnIn, carriedOut, unbalanced, ok: carriedIn+received === sewnIn+carriedOut && !unbalanced.length};
+}
+function renderGarmentBalance(){
+  const el = $("dashboardGarmentBalance");
+  if(!el) return;
+  const M = state.settings.currentMonth;
+  const b = garmentBalanceFor(M);
+  const box = (label, n)=> `<div class="report-card"><div class="st"><span class="badge">${label}</span></div><div class="amt">${n}</div><div class="cnt">ثوب</div></div>`;
+  const status = b.ok
+    ? `<div class="report-card" style="border-color:var(--profit);"><div class="st"><span class="badge" style="color:var(--profit);">متطابق</span></div><div class="amt" style="color:var(--profit);">✓</div><div class="cnt">المرحّل + المستلم = المفصّل + المرحّل للجاي</div></div>`
+    : `<button type="button" class="report-card" id="garmentBalanceAlert" style="border-color:var(--loss);cursor:pointer;text-align:inherit;"><div class="st"><span class="badge" style="color:var(--loss);">ناقص ${b.unbalanced.length}</span></div><div class="amt" style="color:var(--loss);">!</div><div class="cnt">اضغط لعرض الثياب الناقصة</div></button>`;
+  const list = b.unbalanced.length ? `<div id="garmentBalanceList" style="display:none;margin-top:10px;">
+    <div class="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>العميل</th><th>الخياط</th></tr></thead><tbody>${
+      b.unbalanced.map(x=>`<tr><td>${esc(x.inv.number)} — ثوب ${x.idx+1}</td><td>${esc(x.inv.customerName||"—")}</td><td>${esc(x.tailor)}</td></tr>`).join("")
+    }</tbody></table></div></div>` : "";
+  el.innerHTML = box("المرحّل من الشهر اللي قبل", b.carriedIn) + box("المستلم هذا الشهر", b.received) + box("المفصّل هذا الشهر", b.sewnIn) + box("المرحّل للشهر الجاي", b.carriedOut) + status + list;
+  const btn = document.getElementById("garmentBalanceAlert");
+  if(btn) btn.addEventListener("click", ()=>{ const l = document.getElementById("garmentBalanceList"); if(l) l.style.display = l.style.display==="none" ? "" : "none"; });
+}
 function renderDashboardWorkDistribution(){
   const el = $("dashboardWorkDistribution");
   if(!el) return;
