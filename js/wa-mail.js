@@ -25,12 +25,11 @@ setInterval(applyWaBadge, 1000);
 function renderWaMail(){
   const el = $("waMailList");
   if(!el) return;
-  if(!waMailRows.length){ el.innerHTML = `<div class="wam-empty">ما فيه رسائل واتساب تنتظر موظف.</div>`; return; }
-  el.innerHTML = `<div class="wam-head"><span class="wam-total">${waMailRows.length}</span><span class="sub">عميل ينتظر رد</span></div>
-    <div class="wam-list">${waMailRows.map(r=>`<div class="wam-item">
-      <div class="wam-top"><span class="wam-name">${esc(r.waName || r.mobile)}</span><span class="wam-num">${esc(r.mobile)}</span></div>
-      <span class="wam-reason">${esc(r.needsHumanReason || "تنتظر موظف")}</span>
-    </div>`).join("")}</div>`;
+  if(!waMailRows.length){ el.innerHTML = `<p class="sub">ما فيه رسائل واتساب تنتظر موظف.</p>`; return; }
+  el.innerHTML = waMailRows.map(r=>`<div class="garment-card" style="margin-bottom:8px;border-color:var(--loss);">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><b>${esc(r.waName || r.mobile)}</b><span class="sub">${esc(r.mobile)}</span></div>
+      <p class="sub" style="margin:4px 0;color:var(--loss);">${esc(r.needsHumanReason || "تنتظر موظف")}</p>
+    </div>`).join("");
 }
 // start once someone is signed in
 const waMailBoot = setInterval(()=>{ if(typeof currentUser !== "undefined" && currentUser){ clearInterval(waMailBoot); startWaMail(); } }, 1000);
