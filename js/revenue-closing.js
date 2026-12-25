@@ -1126,20 +1126,10 @@ function openingDebtCustomers(){
 }
 // one line per debt; its details (payments, the settle form, actions) open under the line and close again
 window.toggleDebtRow = row=>{ const detail = row.nextElementSibling; if(!detail) return; const open = detail.style.display==='none'; detail.style.display = open ? '' : 'none'; row.classList.toggle('open', open); const a = row.querySelector('.debt-arrow'); if(a) a.textContent = open ? '⌄' : '›'; };
-function renderCustomerDebts(){
-  const el = $("customerDebtsList");
-  const debts = customerDebtInvoices();
-  const openings = openingDebtCustomers();
-  const isAdmin = currentUser && currentUser.role==="مدير";
-  if(!debts.length && !openings.length){ el.innerHTML = emptyStateHtml("wallet","ما فيه مديونيات حالياً."); return; }
-  const totalOwed = debts.reduce((a,inv)=>a+invoiceRemaining(inv),0) + openings.reduce((a,c)=>a+openingDebtRemaining(c),0);
-  const money = n=> n.toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2});
-  el.innerHTML = `<div class="debt-summary"><div class="stat-card"><div class="lbl">إجمالي المتبقي</div><div class="val" style="color:var(--loss);">${money(totalOwed)} ﷼</div></div><div class="stat-card"><div class="lbl">عدد المديونيات</div><div class="val">${debts.length+openings.length}</div></div></div>` +
-    `<div class="table-wrap"><table class="debt-table"><thead><tr><th>المستفيد</th><th>الفاتورة / نوع الدين</th><th class="debt-desk">الجوال</th><th class="debt-desk">التاريخ</th><th>المتبقي</th><th></th></tr></thead>` + openings.map(c=>{
-      const remaining = openingDebtRemaining(c);
-      return `<tbody class="debt-group">
-        <tr class="debt-line" onclick="toggleDebtRow(this)"><td>${esc(customerDisplayName(c))} <span class="sub">${esc(c.code)}</span></td><td>دين سابق</td><td class="debt-desk">${esc(c.mobile||"—")}</td><td class="debt-desk">${c.openingDebtDate||"—"}</td><td style="color:var(--loss);font-weight:700;">${fmtSar(remaining)} ﷼</td><td class="debt-arrow">›</td></tr>
-        <tr class="debt-detail" style="display:none;"><td colspan="6"><div class="debt-body">
+// the opening debt's block (inside a mobile's details): the old debt, its payments and its settle form
+function openingDebtBlockHtml(c, isAdmin){
+  const remaining = openingDebtRemaining(c);
+  return `<div class="debt-body">
         <p class="sub" style="margin:6px 0;">الجوال: ${esc(c.mobile)}</p>
         <p class="sub" style="margin:6px 0;">سُجّل بتاريخ ${c.openingDebtDate||"—"} بمبلغ ${(c.openingDebt||0).toFixed(0)} ﷼${c.openingDebtNote?` — ${esc(c.openingDebtNote)}`:""}</p>
         <p style="font-weight:700;color:var(--loss);margin:6px 0;">المبلغ المتبقي: ${fmtSar(remaining)} ﷼</p>
@@ -1168,14 +1158,12 @@ function renderCustomerDebts(){
           <button class="btn btn-ghost btn-sm" onclick="writeOffOpeningDebt('${c.id}')">إتلاف الدين</button>
           <button class="btn btn-danger btn-sm" onclick="deleteOpeningDebt('${c.id}')">حذف الدين</button>
         </div>` : ""}
-        </div></td></tr>
-      </tbody>`;
-    }).join("") +
-    debts.map(inv=>{
-      const remaining = invoiceRemaining(inv);
-      return `<tbody class="debt-group">
-        <tr class="debt-line" onclick="toggleDebtRow(this)"><td>${esc(inv.customerName||"—")}</td><td>فاتورة ${esc(inv.number)}</td><td class="debt-desk">${esc(inv.customerMobile||"—")}</td><td class="debt-desk">${inv.date}</td><td style="color:var(--loss);font-weight:700;">${fmtSar(remaining)} ﷼</td><td class="debt-arrow">›</td></tr>
-        <tr class="debt-detail" style="display:none;"><td colspan="6"><div class="debt-body">
+        </div>`;
+}
+// an invoice's block (inside a mobile's details): the invoice, its remaining and its settle form
+function invoiceDebtBlockHtml(inv, isAdmin){
+  const remaining = invoiceRemaining(inv);
+  return `<div class="debt-body">
         <p class="sub" style="margin:6px 0;">الجوال: ${esc(inv.customerMobile||"—")} — التاريخ: ${inv.date}</p>
         <p style="font-weight:700;color:var(--loss);margin:6px 0;">المبلغ المتبقي: ${fmtSar(remaining)} ﷼</p>
         <div class="row-2">
@@ -1190,10 +1178,42 @@ function renderCustomerDebts(){
         <p class="sub" style="margin:0 0 6px;font-weight:700;">إجراءات المدير</p>
         <div class="field" style="margin-bottom:0;"><label>سبب الإتلاف</label><input type="text" class="debt-inv-writeoff-reason" data-inv="${inv.id}" placeholder="مثلاً: المستفيد ما رجع / دين ميؤوس منه"></div>
         <div class="actions-row" style="margin-top:8px;"><button class="btn btn-danger btn-sm" onclick="writeOffInvoiceDebt('${inv.id}')">إتلاف الدين</button></div>` : ""}
-        </div></td></tr>
+        </div>`;
+}
+// one line per mobile number: all the names on it, the total owed on it, and its debts in the details
+function renderCustomerDebts(){
+  const el = $("customerDebtsList");
+  const debts = customerDebtInvoices();
+  const openings = openingDebtCustomers();
+  const isAdmin = currentUser && currentUser.role==="مدير";
+  if(!debts.length && !openings.length){ el.innerHTML = emptyStateHtml("wallet","ما فيه مديونيات حالياً."); return; }
+  const totalOwed = debts.reduce((a,inv)=>a+invoiceRemaining(inv),0) + openings.reduce((a,c)=>a+openingDebtRemaining(c),0);
+  const money = n=> n.toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2});
+  // group by mobile: an opening debt and invoices of the same number are one line
+  const groups = new Map();
+  const groupOf = (key, mobile)=>{ if(!groups.has(key)) groups.set(key, { mobile:mobile||"", names:[], openings:[], invs:[], total:0 }); return groups.get(key); };
+  openings.forEach(c=>{
+    const g = groupOf(c.mobile ? "m:"+c.mobile : "c:"+c.id, c.mobile);
+    const nm = customerDisplayName(c); if(nm && nm !== "—" && !g.names.includes(nm)) g.names.push(nm);
+    g.openings.push(c); g.total += openingDebtRemaining(c);
+  });
+  debts.forEach(inv=>{
+    const g = groupOf(inv.customerMobile ? "m:"+inv.customerMobile : "i:"+inv.id, inv.customerMobile);
+    const nm = inv.customerName || ""; if(nm && !g.names.includes(nm)) g.names.push(nm);
+    g.invs.push(inv); g.total += invoiceRemaining(inv);
+  });
+  const count = groups.size;
+  el.innerHTML = `<div class="debt-summary"><div class="stat-card"><div class="lbl">إجمالي المتبقي</div><div class="val" style="color:var(--loss);">${money(totalOwed)} ﷼</div></div><div class="stat-card"><div class="lbl">عدد المديونيات (أرقام الجوال)</div><div class="val">${count}</div></div></div>` +
+    `<div class="table-wrap"><table class="debt-table"><thead><tr><th>المستفيد</th><th>الجوال</th><th>المتبقي</th><th></th></tr></thead>` +
+    [...groups.values()].map(g=>{
+      const names = g.names.length ? g.names.map(esc).join(" / ") : "—";
+      const items = g.openings.map(c=>`<div style="border-top:1px solid var(--row-line);padding-top:8px;margin-top:8px;"><p style="font-weight:700;margin:0;">دين سابق — سُجّل بتاريخ ${c.openingDebtDate||"—"} بمبلغ ${(c.openingDebt||0).toFixed(0)} ﷼</p>${openingDebtBlockHtml(c, isAdmin)}</div>`)
+        .concat(g.invs.map(inv=>`<div style="border-top:1px solid var(--row-line);padding-top:8px;margin-top:8px;"><p style="font-weight:700;margin:0;">فاتورة ${esc(inv.number)} — ${inv.date} — المتبقي ${fmtSar(invoiceRemaining(inv))} ﷼</p>${invoiceDebtBlockHtml(inv, isAdmin)}</div>`)).join("");
+      return `<tbody class="debt-group">
+        <tr class="debt-line" onclick="toggleDebtRow(this)"><td>${names}</td><td>${esc(g.mobile||"—")}</td><td style="color:var(--loss);font-weight:700;">${fmtSar(g.total)} ﷼</td><td class="debt-arrow">›</td></tr>
+        <tr class="debt-detail" style="display:none;"><td colspan="4">${items}</td></tr>
       </tbody>`;
-    }).join("") +
-    `</table></div>`;
+    }).join("") + `</table></div>`;
   window.printCustomerDebts = ()=>{
     const html = `<h2>مديونيات المستفيدين — ${todayStr()}</h2><p>عدد المديونيات: ${debts.length+openings.length} — إجمالي المتبقي: ${fmtSar(totalOwed)} ريال</p>
       <table style="width:100%;border-collapse:collapse;"><thead><tr><th>رقم الفاتورة</th><th>المستفيد</th><th>الجوال</th><th>التاريخ</th><th>المبلغ المتبقي</th></tr></thead><tbody>` +
