@@ -92,3 +92,20 @@ test("the AI gets only what the question needs", ()=>{
   assert.equal(orders.invoices.length, 1);
   assert.equal(orders.customer.vip, undefined);
 });
+
+const { isBalanceQuestion } = require("../lib/handoff");
+test("balance and debt questions go to staff; prices and order status stay with the bot", ()=>{
+  assert.equal(isBalanceQuestion("كم باقي علي؟"), true);
+  assert.equal(isBalanceQuestion("عندي دين قديم"), true);
+  assert.equal(isBalanceQuestion("كم المتبقي على فاتورتي"), true);
+  assert.equal(isBalanceQuestion("كم سعر الثوب؟"), false);
+  assert.equal(isBalanceQuestion("وش حالة طلبي؟"), false);
+});
+test("new leads switch removes Excel numbers from the daily list", ()=>{
+  const { computeDailyList } = require("../lib/eligibility");
+  const leads = [{ mobile:"0561112222", name:"جديد", status:"new", importedAt:"2026-12-01" }];
+  const on = computeDailyList({ state:{ invoices:[], customers:[] }, leads, contacts:{}, settings:{ dailyCap:20, dormantMonths:6, newLeadsEnabled:true }, today:"2026-12-25" });
+  const off = computeDailyList({ state:{ invoices:[], customers:[] }, leads, contacts:{}, settings:{ dailyCap:20, dormantMonths:6, newLeadsEnabled:false }, today:"2026-12-25" });
+  assert.equal(on.list.length, 1);
+  assert.equal(off.list.length, 0);
+});

@@ -14,6 +14,7 @@ const { computeDailyList } = require("./lib/eligibility");
 const { sendTemplate, sendText, validSignature } = require("./lib/whatsapp");
 const { isOptOut, isStrictOptOut, isAmbiguousOptOut, optOutAnswer } = require("./lib/optout");
 const { buildCustomerContext } = require("./lib/customerContext");
+const { isBalanceQuestion } = require("./lib/handoff");
 const { loadShopState } = require("./lib/shopState");
 const { draftReply, MODEL } = require("./lib/ai");
 
@@ -29,7 +30,7 @@ const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
 // same defaults as the app's settings screen (js/watani-bot.js BOT_DEFAULTS) plus the WhatsApp/AI switches
 const BOT_DEFAULTS = { dailyCap:20, dormantMonths:6, attributionDays:30, campaignsEnabled:false,
   testMode:true, testNumbers:[], phoneNumberId:"", templateCustomer:"", templateLead:"", templateLang:"ar",
-  aiRepliesEnabled:false, aiDailyPerNumber:10, aiDailyShopCap:300 };
+  aiRepliesEnabled:false, aiDailyPerNumber:10, aiDailyShopCap:300, newLeadsEnabled:true };
 const OPT_OUT_REPLY = "تم، ما راح نرسل لك رسائل بعد اليوم. إذا احتجت شي حنا بالخدمة.";
 const HANDOFF_REPLY = "استلمنا رسالتك، وبيتواصل معك أحد موظفينا قريب إن شاء الله.";
 
@@ -163,6 +164,13 @@ async function handleInbound(msg, contactName, settings){
     return true;
   });
   if(!shopCountedOk){ await reply(HANDOFF_REPLY, "handoff"); await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:"تجاوز السقف اليومي للمحل" }, { merge:true }); return; }
+
+  // what the customer still owes is for a staff member to answer
+  if(text && isBalanceQuestion(text)){
+    await reply(HANDOFF_REPLY, "handoff");
+    await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:"سؤال عن المتبقي أو الدين" }, { merge:true });
+    return;
+  }
 
   let draft = null;
   try{

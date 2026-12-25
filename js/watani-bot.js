@@ -11,7 +11,7 @@ const BOT_CONTACTS_COL = db.collection("bot_contacts");
 const BOT_DEFAULTS = {dailyCap:20, dormantMonths:6, attributionDays:30, campaignsEnabled:false,
   // phase 2 — WhatsApp link and AI replies (the server reads the same document: functions/index.js BOT_DEFAULTS)
   testMode:true, testNumbers:[], phoneNumberId:"", templateCustomer:"", templateLead:"", templateLang:"ar",
-  aiRepliesEnabled:false, aiDailyPerNumber:10, aiDailyShopCap:300};
+  aiRepliesEnabled:false, aiDailyPerNumber:10, aiDailyShopCap:300, newLeadsEnabled:true};
 const BOT_FUNCTIONS_REGION = "europe-west1";
 const BOT_RUNS_COL = db.collection("bot_runs");
 const BOT_CONV_COL = db.collection("bot_conversations");
@@ -89,6 +89,7 @@ async function renderBotTab(){
     <div class="embro-toggle" style="margin:4px 0;"><input type="checkbox" id="botCampaignsEnabled" ${s.campaignsEnabled?"checked":""}><label style="margin:0;">تشغيل الإرسال اليومي التلقائي (كل يوم الساعة 10 الصبح)</label></div>
     <h3 style="margin:14px 0 6px;font-size:13px;">الرد الآلي بالذكاء الاصطناعي</h3>
     <div class="embro-toggle" style="margin:4px 0;"><input type="checkbox" id="botAiReplies" ${s.aiRepliesEnabled?"checked":""}><label style="margin:0;">البوت يرد على رسائل المستفيدين (من معلومات المحل وطلبات المستفيد نفسه بس)</label></div>
+    <div class="embro-toggle" style="margin:4px 0;"><input type="checkbox" id="botNewLeads" ${s.newLeadsEnabled!==false?"checked":""}><label style="margin:0;">الحملات لأرقام جديدة من الإكسل (تشغيل أو إطفاء)</label></div>
     <div class="row-3"><div class="field"><label>أقصى عدد ردود آلية لكل رقم في اليوم</label><input type="number" id="botAiDailyPerNumber" min="1" max="50" value="${s.aiDailyPerNumber}"></div><div class="field"><label>أقصى عدد ردود آلية للمحل كله في اليوم</label><input type="number" id="botAiDailyShopCap" min="1" max="5000" value="${s.aiDailyShopCap||300}"></div></div>
     <button class="btn btn-gold btn-sm" id="botSaveSettingsBtn">حفظ الإعدادات</button>
     <button class="btn btn-ghost btn-sm" id="botRunNowBtn" style="margin-inline-start:6px;">إرسال الآن ${s.testMode?"(لأرقام التجربة)":"(للمستفيدين فعلياً)"}</button>
@@ -138,6 +139,7 @@ async function saveBotSettings(){
   const testMode = $("botTestMode").checked, campaignsEnabled = $("botCampaignsEnabled").checked, aiRepliesEnabled = $("botAiReplies").checked;
   const aiDailyPerNumber = parseInt($("botAiDailyPerNumber").value);
   if(!(aiDailyPerNumber>=1 && aiDailyPerNumber<=50)){ showToast("حد الردود الآلية بين 1 و50"); return; }
+  const newLeadsEnabled = $("botNewLeads").checked;
   const aiDailyShopCap = parseInt($("botAiDailyShopCap").value);
   if(!(aiDailyShopCap>=1 && aiDailyShopCap<=5000)){ showToast("سقف الردود الآلية للمحل بين 1 و5000"); return; }
   if(campaignsEnabled && (!phoneNumberId || !templateCustomer)){ showToast("لتشغيل الإرسال لازم معرّف الرقم واسم القالب"); return; }
@@ -147,7 +149,7 @@ async function saveBotSettings(){
   if(campaignsEnabled && !testMode && !(old.campaignsEnabled && !old.testMode)){
     if(!await showConfirm(`تأكيد: البوت بيبدأ يرسل للمستفيدين فعلياً كل يوم الساعة 10 الصبح — حتى ${dailyCap} رسالة يومياً. متأكد؟`)) return;
   }
-  const next = {dailyCap, dormantMonths, attributionDays, phoneNumberId, templateCustomer, templateLead, templateLang, testNumbers, testMode, campaignsEnabled, aiRepliesEnabled, aiDailyPerNumber, aiDailyShopCap};
+  const next = {dailyCap, dormantMonths, attributionDays, phoneNumberId, templateCustomer, templateLead, templateLang, testNumbers, testMode, campaignsEnabled, aiRepliesEnabled, aiDailyPerNumber, aiDailyShopCap, newLeadsEnabled};
   try{ await BOT_SETTINGS_DOC.set({...next, updatedAt:serverNowIso(), updatedBy:currentUser.username}, {merge:true}); }
   catch(e){ showToast("تعذّر الحفظ — تأكد من الاتصال وقواعد الحماية"); return; }
   const from = {}, to = {};
@@ -240,7 +242,7 @@ function computeBotDailyList(){
   }).sort((a,b)=> lastInvoice[a.mobile].localeCompare(lastInvoice[b.mobile]))
     .map(c=>({kind:"customer", mobile:c.mobile, name:(c.individuals[0]||{}).name||"", lastInvoice:lastInvoice[c.mobile]}));
   const customerMobiles = new Set(state.customers.map(c=>c.mobile));
-  const leads = botData.leads.filter(l=>{
+  const leads = botData.settings.newLeadsEnabled === false ? [] : botData.leads.filter(l=>{
     if(l.status && l.status!=="new") return false;
     if(customerMobiles.has(l.mobile)) return false;
     const ct = botData.contacts[l.mobile];
