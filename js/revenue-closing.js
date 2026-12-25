@@ -626,10 +626,16 @@ function monthlyCostBreakdown(monthLabel, opts={}){
   const m = monthLabel;
   const inM = d=> !!d && d.slice(0,7)===m;
   let fabric=0, fabricN=0, wages=0, wagesN=0, cancelledLoss=0;
+  // the labour figure is the sum of four pieces; they are shown apart, the total stays the same
+  let wTailor=0, wPadding=0, wEmbro=0, wAddons=0;
   state.invoices.forEach(inv=> inv.garments.forEach(g=>{
     if(g.status==="ملغي"){ if(inM(g.cutDate)) cancelledLoss += garmentFabricCost(g); return; }
     if(inM(g.cutDate)){ fabric += garmentFabricCost(g); fabricN++; }
-    if(inM(g.tailorCompletedDate)){ wages += tailorWageFor(g) + (state.settings.padding||0) + (g.hasEmbroidery?(state.settings.embroideryWage||0):0) + garmentAddonsCost(g); wagesN++; }
+    if(inM(g.tailorCompletedDate)){
+      const t = tailorWageFor(g), pad = (state.settings.padding||0), em = (g.hasEmbroidery?(state.settings.embroideryWage||0):0), ad = garmentAddonsCost(g);
+      wTailor += t; wPadding += pad; wEmbro += em; wAddons += ad;
+      wages += t + pad + em + ad; wagesN++;
+    }
   }));
   const fin = computeMonthlyFinancials(m, opts);
   const fx = fin.estimate ? fin.estimateFactor : 1; // fixed lines pro rata while the month is open
@@ -641,7 +647,10 @@ function monthlyCostBreakdown(monthLabel, opts={}){
     ...salaries.map(x=>({...x, group:"ثابت"})),
     {label:"ربح مبيعات الجاهز (دخل، يخفّض التكاليف الثابتة)", amount:-(fin.salesProfit||0), income:true},
     {label:`قماش الثياب اللي انقصّت هذا الشهر (${fabricN} ثوب)`, amount:fabric},
-    {label:`أجور التفصيل والحشوة والتطريز والإضافات (${wagesN} ثوب)`, amount:wages},
+    {label:`أجور التفصيل (${wagesN} ثوب)`, amount:wTailor},
+    {label:"الحشوة", amount:wPadding},
+    {label:"التطريز", amount:wEmbro},
+    {label:"الإضافات", amount:wAddons},
     {label:"قماش ثياب انقصّت وانلغت", amount:cancelledLoss},
     {label:"مصاريف عامة", amount:fin.generalExpenses||0},
     {label:"عمولة الشبكة", amount:fin.networkFees||0},
