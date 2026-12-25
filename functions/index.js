@@ -12,8 +12,10 @@ const { normalizeSaudiMobile, toWhatsApp, firstName } = require("./lib/mobile");
 const { riyadhToday } = require("./lib/time");
 const { computeDailyList } = require("./lib/eligibility");
 const { sendTemplate, sendText, validSignature } = require("./lib/whatsapp");
-const { isOptOut } = require("./lib/optout");
+const { isOptOut, isStrictOptOut, isAmbiguousOptOut, optOutAnswer } = require("./lib/optout");
 const { buildCustomerContext } = require("./lib/customerContext");
+const { isBalanceQuestion } = require("./lib/handoff");
+const { draftWithProvider } = require("./lib/providers");
 const { loadShopState } = require("./lib/shopState");
 const { draftReply, MODEL } = require("./lib/ai");
 
@@ -25,11 +27,14 @@ const WHATSAPP_TOKEN = defineSecret("WHATSAPP_TOKEN");
 const WHATSAPP_APP_SECRET = defineSecret("WHATSAPP_APP_SECRET");
 const WHATSAPP_VERIFY_TOKEN = defineSecret("WHATSAPP_VERIFY_TOKEN");
 const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
+const OPENAI_API_KEY = defineSecret("OPENAI_API_KEY");
+const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
+const PROVIDER_KEYS = { claude:ANTHROPIC_API_KEY, chatgpt:OPENAI_API_KEY, gemini:GEMINI_API_KEY };
 
 // same defaults as the app's settings screen (js/watani-bot.js BOT_DEFAULTS) plus the WhatsApp/AI switches
 const BOT_DEFAULTS = { dailyCap:20, dormantMonths:6, attributionDays:30, campaignsEnabled:false,
   testMode:true, testNumbers:[], phoneNumberId:"", templateCustomer:"", templateLead:"", templateLang:"ar",
-  aiRepliesEnabled:false, aiDailyPerNumber:10 };
+  aiRepliesEnabled:false, aiDailyPerNumber:10, aiDailyShopCap:300, newLeadsEnabled:true, aiProvider:"claude", aiModel:"claude-sonnet-5-5" };
 const OPT_OUT_REPLY = "تم، ما راح نرسل لك رسائل بعد اليوم. إذا احتجت شي حنا بالخدمة.";
 const HANDOFF_REPLY = "استلمنا رسالتك، وبيتواصل معك أحد موظفينا قريب إن شاء الله.";
 
@@ -126,7 +131,19 @@ async function handleInbound(msg, contactName, settings){
     await db.collection("leads").doc(mobile).get().then(s=> s.exists && s.ref.update({ status:"opted_out", optedOutAt:at }));
   };
 
-  if(text && isOptOut(text)){ await optOut(); await reply(OPT_OUT_REPLY, "optout"); return; }
+  // a stop request: a single stop word acts at once; a longer sentence that may mean stop is confirmed first
+  const pending = ((await contactRef.get()).data() || {}).pendingOptOutConfirm === true;
+  if(pending){
+    await contactRef.set({ pendingOptOutConfirm:false }, { merge:true });
+    const answer = optOutAnswer(text);
+    if(answer === "yes"){ await optOut(); await reply(OPT_OUT_REPLY, "optout"); return; }
+    // "no" or anything else: the conversation continues as normal below
+  } else if(text && isStrictOptOut(text)){ await optOut(); await reply(OPT_OUT_REPLY, "optout"); return; }
+  else if(text && isAmbiguousOptOut(text)){
+    await contactRef.set({ pendingOptOutConfirm:true }, { merge:true });
+    await reply("تقصد نوقف الرسائل عنك نهائياً؟ رد بـ «إيه» للإيقاف، أو «لا» ونكمل عادي.", "optout-check");
+    return;
+  }
   if(!text){ await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:"رسالة غير نصية" }, { merge:true }); return; }
   if(!settings.aiRepliesEnabled){ await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:"الرد الآلي موقف" }, { merge:true }); return; }
 
@@ -141,20 +158,47 @@ async function handleInbound(msg, contactName, settings){
   });
   if(!counted){ await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:"تجاوز حد الردود الآلية اليومي" }, { merge:true }); return; }
 
-  let draft = null;
+  // a cap on AI replies for the whole shop per day
+  const shopCountedOk = await db.runTransaction(async tx=>{
+    const ref = db.collection("bot_usage").doc(today);
+    const u = (await tx.get(ref)).data() || {};
+    const used = u.aiCount || 0;
+    if(used >= (settings.aiDailyShopCap || 300)) return false;
+    tx.set(ref, { aiCount:used + 1 }, { merge:true });
+    return true;
+  });
+  if(!shopCountedOk){ await reply(HANDOFF_REPLY, "handoff"); await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:"تجاوز السقف اليومي للمحل" }, { merge:true }); return; }
+
+  // what the customer still owes is for a staff member to answer
+  if(text && isBalanceQuestion(text)){
+    await reply(HANDOFF_REPLY, "handoff");
+    await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:"سؤال عن المتبقي أو الدين" }, { merge:true });
+    return;
+  }
+
+  let draft = null, aiError = "";
   try{
     const [shop, histSnap] = await Promise.all([
       loadShopState(db),
       db.collection("bot_conversations").doc(mobile).collection("messages").orderBy("at", "desc").limit(12).get(),
     ]);
-    const ctx = buildCustomerContext(shop, mobile);
+    const ctx = buildCustomerContext(shop, mobile, text);
     const history = histSnap.docs.map(d=> d.data()).reverse().filter(m=> m.text).map(m=>({ direction:m.direction, text:m.text }));
-    draft = await draftReply({ apiKey:ANTHROPIC_API_KEY.value(), ctx, history });
-  }catch(e){ logger.error("AI reply failed", { mobile, error:String(e.message) }); }
+    // the key comes from Secret Manager; a missing key hands the chat to staff, never a silent stop
+    let key = "";
+    try{ key = PROVIDER_KEYS[settings.aiProvider || "claude"].value() || ""; }catch(e){ key = ""; }
+    if(!key){
+      await reply(HANDOFF_REPLY, "handoff");
+      await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:`المفتاح ناقص لـ ${settings.aiProvider || "claude"} — الرسالة تنتظر موظف` }, { merge:true });
+      return;
+    }
+    draft = await draftWithProvider({ provider:settings.aiProvider || "claude", model:settings.aiModel, key, ctx, history });
+  }catch(e){ aiError = String(e.message || e).slice(0, 120); logger.error("AI reply failed", { mobile, error:aiError }); }
 
   if(!draft){
     await reply(HANDOFF_REPLY, "handoff");
-    await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:"تعذّر الرد الآلي" }, { merge:true });
+    const why = aiError ? `خطأ من الذكاء الاصطناعي (${aiError}) — الرسالة تنتظر موظف` : "الذكاء الاصطناعي ما قدر يرد — الرسالة تنتظر موظف";
+    await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:why }, { merge:true });
     return;
   }
   await reply(draft.reply, "ai");
@@ -170,7 +214,7 @@ async function handleStatus(st){
   await db.collection("bot_contacts").doc(mobile).set({ lastStatus:st.status, ...(upd.error ? { lastError:upd.error } : {}) }, { merge:true });
 }
 
-exports.whatsappWebhook = onRequest({ region:REGION, secrets:[WHATSAPP_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN, ANTHROPIC_API_KEY], timeoutSeconds:120 },
+exports.whatsappWebhook = onRequest({ region:REGION, secrets:[WHATSAPP_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN, ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY], timeoutSeconds:120 },
   async (req, res)=>{
     if(req.method === "GET"){                                                         // Meta's one-time subscription check
       const ok = req.query["hub.mode"] === "subscribe" && req.query["hub.verify_token"] === WHATSAPP_VERIFY_TOKEN.value();
@@ -186,6 +230,11 @@ exports.whatsappWebhook = onRequest({ region:REGION, secrets:[WHATSAPP_TOKEN, WH
           const names = {}; (v.contacts || []).forEach(c=>{ names[c.wa_id] = c.profile && c.profile.name; });
           for(const st of (v.statuses || [])) await handleStatus(st);
           for(const msg of (v.messages || [])) await handleInbound(msg, names[msg.from], settings);
+          // a reply typed in the WhatsApp Business app on the shop's phone (Coexistence) comes back as an echo
+          for(const echo of (v.message_echoes || [])){
+            const m = normalizeSaudiMobile(String(echo.to || echo.recipient_id || ""));
+            if(m) await db.collection("bot_contacts").doc(m).set({ needsHuman:false, needsHumanClearedAt:new Date().toISOString(), needsHumanClearedBy:"واتساب بزنس" }, { merge:true });
+          }
         }
       }
     }catch(e){ logger.error("webhook processing failed", { error:String(e.message) }); }

@@ -20,7 +20,7 @@ function computeDailyList({ state, leads, contacts, settings, today }){
   }).sort((a, b)=> lastInvoice[a.mobile].localeCompare(lastInvoice[b.mobile]))
     .map(c=>({ kind:"customer", mobile:c.mobile, name:((c.individuals || [])[0] || {}).name || "", lastInvoice:lastInvoice[c.mobile] }));
   const customerMobiles = new Set((state.customers || []).map(c=>c.mobile));
-  const freshLeads = leads.filter(l=>{
+  const freshLeads = settings.newLeadsEnabled === false ? [] : leads.filter(l=>{
     if(l.status && l.status !== "new") return false;
     if(customerMobiles.has(l.mobile)) return false;
     const ct = contacts[l.mobile];

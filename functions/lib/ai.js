@@ -1,7 +1,6 @@
 // Claude writes the reply to a customer's WhatsApp message. It answers only from the facts it is given
 // (the shop's details and this number's own orders), hands anything else to a person, and never makes
 // offers or promises. The reply comes back as JSON so the server knows when to flag a human.
-const Anthropic = require("@anthropic-ai/sdk");
 
 const MODEL = "claude-opus-5";
 const REPLY_SCHEMA = {
@@ -29,11 +28,12 @@ function systemPrompt(ctx){
     ctx.customer ? JSON.stringify(ctx.customer) : "رقم غير مسجّل عندنا كمستفيد.",
     "",
     "آخر طلباته (الحالة الحالية لكل ثوب، والمبلغ المتبقي بالريال):",
-    ctx.invoices.length ? JSON.stringify(ctx.invoices) : "ما عنده طلبات مسجّلة.",
+    ctx.invoices === undefined ? "(ما انرسلت طلبات لهذا السؤال.)" : ctx.invoices.length ? JSON.stringify(ctx.invoices) : "ما عنده طلبات مسجّلة.",
   ].join("\n");
 }
 // history: [{direction:"in"|"out", text}] oldest first, ending with the new customer message
-async function draftReply({ apiKey, ctx, history }){
+async function draftReply({ apiKey, ctx, history, model }){
+  const Anthropic = require("@anthropic-ai/sdk"); // loaded only when Claude is used
   const client = new Anthropic({ apiKey, baseURL:process.env.ANTHROPIC_BASE_URL || undefined, timeout:30000, maxRetries:1 });
   // the API wants alternating turns that start with the customer — merge runs of the same side
   const messages = [];
@@ -46,7 +46,7 @@ async function draftReply({ apiKey, ctx, history }){
   }
   if(!messages.length || messages[messages.length - 1].role !== "user") return null;
   const response = await client.beta.messages.create({
-    model:MODEL,
+    model:model || MODEL,
     max_tokens:2000,
     betas:["server-side-fallback-2026-07-01"],
     fallbacks:"default",

@@ -57,10 +57,73 @@ test("customer context: only this number's orders, remaining computed like the a
       { id:"b", number:"8", date:"2026-09-02", customerMobile:"0559999999", garments:[{status:"جديد", price:999}], payments:[] },
     ],
   };
-  const ctx = buildCustomerContext(state, "0551112222");
+  const ctx = buildCustomerContext(state, "0551112222", "وش حالة طلبي؟");
   assert.equal(ctx.invoices.length, 1);
   assert.equal(ctx.invoices[0].remaining, 200);                  // 180 + 150 - 130
   assert.deepEqual(ctx.invoices[0].thobes.map(t=> t.status), ["جاهز للتسليم", "تم القص"]);
   assert.equal(ctx.shop.name, "محل الاختبار");
   assert.ok(!JSON.stringify(ctx).includes("999"));
+});
+
+const optout = require("../lib/optout");
+test("stop requests: a single stop word is clear, a longer sentence is asked about first", ()=>{
+  assert.equal(optout.isStrictOptOut("إيقاف"), true);
+  assert.equal(optout.isStrictOptOut("stop"), true);
+  assert.equal(optout.isStrictOptOut("لا ترسلون لي"), false);
+  assert.equal(optout.isAmbiguousOptOut("لا ترسلون لي"), true);
+  assert.equal(optout.isAmbiguousOptOut("إيقاف"), false);
+  assert.equal(optout.isAmbiguousOptOut("كم سعر الثوب؟"), false);
+});
+test("the answer to 'stop messaging you?'", ()=>{
+  assert.equal(optout.optOutAnswer("إيه"), "yes");
+  assert.equal(optout.optOutAnswer("ايه يوقف"), "yes");
+  assert.equal(optout.optOutAnswer("لا"), "no");
+  assert.equal(optout.optOutAnswer("وش الأخبار"), "other");
+});
+test("the AI gets only what the question needs", ()=>{
+  const state = { settings:{ shopName:"محل", shopPhone:"0500000000", shopAddress:"حي كذا" }, customers:[{ mobile:"0551234567", individuals:[{name:"أحمد"}], vip:true }],
+    invoices:[{ id:"i1", number:"10", date:"2026-12-01", customerMobile:"0551234567", garments:[{status:"جاهز", price:100}], payments:[] }] };
+  const plain = buildCustomerContext(state, "0551234567", "مرحبا");
+  assert.equal(plain.invoices, undefined);
+  assert.equal(plain.shop.address, undefined);
+  const addr = buildCustomerContext(state, "0551234567", "وين العنوان؟");
+  assert.equal(addr.shop.address, "حي كذا");
+  const orders = buildCustomerContext(state, "0551234567", "وش حالة طلبي؟");
+  assert.equal(orders.invoices.length, 1);
+  assert.equal(orders.customer.vip, undefined);
+});
+
+const { isBalanceQuestion } = require("../lib/handoff");
+test("balance and debt questions go to staff; prices and order status stay with the bot", ()=>{
+  assert.equal(isBalanceQuestion("كم باقي علي؟"), true);
+  assert.equal(isBalanceQuestion("عندي دين قديم"), true);
+  assert.equal(isBalanceQuestion("كم المتبقي على فاتورتي"), true);
+  assert.equal(isBalanceQuestion("كم سعر الثوب؟"), false);
+  assert.equal(isBalanceQuestion("وش حالة طلبي؟"), false);
+});
+test("new leads switch removes Excel numbers from the daily list", ()=>{
+  const { computeDailyList } = require("../lib/eligibility");
+  const leads = [{ mobile:"0561112222", name:"جديد", status:"new", importedAt:"2026-12-01" }];
+  const on = computeDailyList({ state:{ invoices:[], customers:[] }, leads, contacts:{}, settings:{ dailyCap:20, dormantMonths:6, newLeadsEnabled:true }, today:"2026-12-25" });
+  const off = computeDailyList({ state:{ invoices:[], customers:[] }, leads, contacts:{}, settings:{ dailyCap:20, dormantMonths:6, newLeadsEnabled:false }, today:"2026-12-25" });
+  assert.equal(on.list.length, 1);
+  assert.equal(off.list.length, 0);
+});
+
+const providers = require("../lib/providers");
+test("providers: each answer is read the same way, and a bad answer is not used", ()=>{
+  assert.deepEqual(providers.parseAnswer('{"reply":"هلا","needs_human":false,"opt_out":false}'), { reply:"هلا", needsHuman:false, optOut:false });
+  assert.equal(providers.parseAnswer('{"reply":"  ","needs_human":false,"opt_out":false}'), null);
+  assert.equal(providers.parseAnswer("مو JSON"), null);
+});
+test("providers: request bodies carry the same instructions for ChatGPT and Gemini", ()=>{
+  const ctx = { shop:{ name:"محل" }, customer:null, invoices:[] };
+  const hist = [{ direction:"in", text:"السلام" }, { direction:"out", text:"هلا" }, { direction:"in", text:"وش الأسعار؟" }];
+  const o = providers.openaiBody("gpt-x", ctx, hist);
+  assert.equal(o.model, "gpt-x");
+  assert.equal(o.messages[0].role, "system");
+  assert.equal(o.messages[o.messages.length-1].content, "وش الأسعار؟");
+  const g = providers.geminiBody(ctx, hist);
+  assert.equal(g.contents[1].role, "model");
+  assert.equal(g.generationConfig.responseMimeType, "application/json");
 });
