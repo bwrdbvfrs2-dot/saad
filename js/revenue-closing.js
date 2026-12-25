@@ -842,6 +842,17 @@ function carriedIntoMonthFor(username, monthLabel){
   }));
   return {n, amt, days, invs: [...invs]};
 }
+// the same carried thobes one by one: invoice, the month they were sewn in, and their wage
+function carriedGarmentsFor(username, monthLabel){
+  const out = [];
+  state.invoices.forEach(inv=> inv.garments.forEach(g=>{
+    if(g.tailor!==username || g.status==="ملغي") return;
+    const sd = garmentSewnDate(g); if(!sd || sd.slice(0,7)===monthLabel) return;
+    if(!tailorWageCountsIn(g, monthLabel) || garmentWagePaidElsewhere(g, monthLabel)) return;
+    out.push({ inv, g, from: sd.slice(0,7), day: sd, wage: tailorWageFor(g) });
+  }));
+  return out;
+}
 // one line of details for carried thobes: count, wage, the days they were sewn and the invoices they belong to
 function carriedDetailTxt(c){
   const dayList = Object.keys(c.days).sort().map(d=>`${d}${c.days[d]>1?` ×${c.days[d]}`:""}`).join("، ");
@@ -860,20 +871,32 @@ function buildTailorMonthlyReport(username, monthLabel){
     sewn.filter(g=>g.status==="ملغي").forEach(()=> cancelled.push(inv.number));
     if(matching.length){ rows.push({inv, count:matching.length}); totalGarments += matching.length; }
   });
-  const cancelledNote = cancelled.length ? `<p class="sub" style="margin-top:6px;color:var(--loss);">ثياب ملغاة بدون أجر: ${cancelled.length} (فاتورة ${[...new Set(cancelled)].map(n=>"#"+esc(n)).join("، ")}) — أي ثوب يُلغى قبل إقفال الشهر ما يُصرف عليه أجر حتى لو تمت خياطته.</p>` : "";
-  if(!rows.length){ const c0 = carriedIntoMonthFor(username, monthLabel); return `<p class="sub">ما فيه ثياب فصّلها ${esc(username)} في ${monthDisplay(monthLabel)}.</p>` + (c0.n ? `<p class="sub" style="margin-top:6px;">${carriedDetailTxt(c0)}</p>` : "") + cancelledNote; }
+  const cancelledNote = cancelled.length ? `<p class="sub" style="margin-top:6px;color:var(--loss);">ثياب ملغاة بدون أجر: ${cancelled.length} (فاتورة ${[...new Set(cancelled)].map(n=>"#"+esc(n)).join("، ")}) — أي شي تسلّم فيه أجرة، ما ينحسب.</p>` : "";
+  // thobes carried from an earlier month: one row per invoice and month they came from, marked as carried
+  const carried = carriedGarmentsFor(username, monthLabel);
+  const carriedRows = [];
+  carried.forEach(x=>{
+    let r = carriedRows.find(c=> c.inv===x.inv && c.from===x.from);
+    if(!r){ r = { inv:x.inv, from:x.from, count:0, wage:0, days:new Set() }; carriedRows.push(r); }
+    r.count++; r.wage += x.wage; r.days.add(x.day);
+  });
+  const carriedCount = carried.length, carriedWage = carried.reduce((a,x)=>a+x.wage,0);
+  if(!rows.length && !carriedRows.length) return `<p class="sub">ما فيه ثياب فصّلها ${esc(username)} في ${monthDisplay(monthLabel)}.</p>` + cancelledNote;
   // the wage per invoice at the tailor's own rate (what the payroll pays), and its total
   const wageOf = inv=> inv.garments.filter(g=> g.tailor===username && g.tailorCompletedDate && g.tailorCompletedDate.slice(0,7)===monthLabel && g.status!=="ملغي" && g.status!=="قص" && g.status!=="جديد").reduce((a,g)=>a+tailorWageFor(g),0);
-  const totalWage = rows.reduce((a,{inv})=>a+wageOf(inv),0);
-  // thobes carried in from an earlier month: their count and wage, with the days they were sewn
-  const carry = carriedIntoMonthFor(username, monthLabel);
-  const carryTxt = carry.n ? `<p class="sub" style="margin-top:6px;">${carriedDetailTxt(carry)}</p>` : "";
+  const totalWage = rows.reduce((a,{inv})=>a+wageOf(inv),0) + carriedWage;
+  totalGarments += carriedCount;
   // the day(s) the tailor scanned «تم التفصيل» for this invoice's thobes, next to the invoice date
   const sewnDays = inv=> [...new Set(inv.garments.filter(g=> g.tailor===username && g.tailorCompletedDate && g.tailorCompletedDate.slice(0,7)===monthLabel && g.status!=="ملغي").map(g=>g.tailorCompletedDate))].sort().join("، ");
-  const tableRows = rows.map(({inv,count})=>`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${inv.date}</td><td>${sewnDays(inv)}</td><td>${count}</td><td>${fmtSar(wageOf(inv))} ﷼</td></tr>`).join("");
+  const badge = from=> `<div style="margin-top:3px;display:inline-block;background:#f3d98b;color:#241c07;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;white-space:nowrap;">منقول من ${monthDisplay(from)}</div>`;
+  const tableRows = rows.map(({inv,count})=>`<tr><td>${esc(inv.number)}</td><td>${esc(inv.customerName||"—")}</td><td>${inv.date}</td><td>${sewnDays(inv)}</td><td>${count}</td><td>${fmtSar(wageOf(inv))} ﷼</td></tr>`).join("")
+    + carriedRows.map(r=>`<tr style="background:var(--surface2);"><td style="white-space:nowrap;">${esc(r.inv.number)}${badge(r.from)}</td><td>${esc(r.inv.customerName||"—")}</td><td>${r.inv.date}</td><td>${[...r.days].sort().join("، ")}</td><td>${r.count}</td><td>${fmtSar(r.wage)} ﷼</td></tr>`).join("");
+  const invoiceCount = rows.length + carriedRows.length;
+  const fromMonths = [...new Set(carried.map(x=>x.from))].sort().map(m=>monthDisplay(m)).join("، ");
+  const carryTxt = carriedCount ? `<p class="sub" style="margin-top:6px;">منقول من شهر سابق: <b>${carriedCount} ثياب</b> — ${fmtSar(carriedWage)} ﷼ — من ${fromMonths}</p>` : "";
   return `<h3 style="margin:0 0 6px;font-size:15px;">تقرير الخياط ${esc(username)} — ${monthDisplay(monthLabel)}${isMonthClosed(monthLabel)?" (مقفل)":""}</h3>
     <div class="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>المستفيد</th><th>تاريخ الفاتورة</th><th>تاريخ «تم التفصيل»</th><th>عدد الثياب</th><th>الأجرة</th></tr></thead><tbody>${tableRows}</tbody>
-    <tfoot><tr style="font-weight:800;"><td colspan="4">الإجمالي — ${rows.length} فاتورة</td><td>${totalGarments}</td><td>${fmtSar(totalWage)} ﷼</td></tr></tfoot></table></div>` + carryTxt + cancelledNote;
+    <tfoot><tr style="font-weight:800;"><td colspan="4">الإجمالي — ${invoiceCount} فاتورة</td><td>${totalGarments}</td><td>${fmtSar(totalWage)} ﷼</td></tr></tfoot></table></div>` + carryTxt + cancelledNote;
 }
 function buildInvoiceStatusReport(inv){
   const rows = inv.garments.map((g,idx)=>{
