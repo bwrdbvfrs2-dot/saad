@@ -11,11 +11,17 @@ function invoiceRemaining(inv, returnedIds){
   const r = sale - paid;
   return returnedIds.has(inv.id) ? Math.max(0, r) : r;
 }
-function buildCustomerContext(state, mobile){
+// what a question needs: the address only when asked where the shop is, the orders only when asked about them
+const ADDRESS_WORDS = /عنوان|موقع|وين|فين|فرع|مكان|العنوان/;
+const ORDER_WORDS = /طلب|ثوب|ثياب|فاتور|متبقي|باقي|حساب|استلام|جاهز|تسليم|مبلغ|سعر|كم|حالة|موعد|تسلم/;
+function buildCustomerContext(state, mobile, question = ""){
   const s = state.settings || {};
-  const shop = { name:s.shopName || "", phone:s.shopPhone || "", address:s.shopAddress || "" };
+  const q = String(question || "");
+  const shop = { name:s.shopName || "", phone:s.shopPhone || "" };
+  if(ADDRESS_WORDS.test(q)) shop.address = s.shopAddress || "";
   const customer = (state.customers || []).find(c=> c.mobile === mobile) || null;
   const returnedIds = new Set((state.invoiceReturns || []).map(r=> r.invoiceId));
+  if(!ORDER_WORDS.test(q)) return { shop, customer: customer ? { names:(customer.individuals || []).map(p=> p.name).filter(Boolean) } : null, invoices: undefined };
   const invoices = (state.invoices || []).filter(inv=> inv.customerMobile === mobile)
     .sort((a, b)=> String(b.date).localeCompare(String(a.date))).slice(0, 5)
     .map(inv=>({
@@ -25,7 +31,7 @@ function buildCustomerContext(state, mobile){
     }));
   return {
     shop,
-    customer: customer ? { names:(customer.individuals || []).map(p=> p.name).filter(Boolean), vip:!!customer.vip } : null,
+    customer: customer ? { names:(customer.individuals || []).map(p=> p.name).filter(Boolean) } : null,
     invoices,
   };
 }

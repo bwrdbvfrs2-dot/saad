@@ -12,7 +12,7 @@ const { normalizeSaudiMobile, toWhatsApp, firstName } = require("./lib/mobile");
 const { riyadhToday } = require("./lib/time");
 const { computeDailyList } = require("./lib/eligibility");
 const { sendTemplate, sendText, validSignature } = require("./lib/whatsapp");
-const { isOptOut } = require("./lib/optout");
+const { isOptOut, isStrictOptOut, isAmbiguousOptOut, optOutAnswer } = require("./lib/optout");
 const { buildCustomerContext } = require("./lib/customerContext");
 const { loadShopState } = require("./lib/shopState");
 const { draftReply, MODEL } = require("./lib/ai");
@@ -29,7 +29,7 @@ const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
 // same defaults as the app's settings screen (js/watani-bot.js BOT_DEFAULTS) plus the WhatsApp/AI switches
 const BOT_DEFAULTS = { dailyCap:20, dormantMonths:6, attributionDays:30, campaignsEnabled:false,
   testMode:true, testNumbers:[], phoneNumberId:"", templateCustomer:"", templateLead:"", templateLang:"ar",
-  aiRepliesEnabled:false, aiDailyPerNumber:10 };
+  aiRepliesEnabled:false, aiDailyPerNumber:10, aiDailyShopCap:300 };
 const OPT_OUT_REPLY = "تم، ما راح نرسل لك رسائل بعد اليوم. إذا احتجت شي حنا بالخدمة.";
 const HANDOFF_REPLY = "استلمنا رسالتك، وبيتواصل معك أحد موظفينا قريب إن شاء الله.";
 
@@ -126,7 +126,19 @@ async function handleInbound(msg, contactName, settings){
     await db.collection("leads").doc(mobile).get().then(s=> s.exists && s.ref.update({ status:"opted_out", optedOutAt:at }));
   };
 
-  if(text && isOptOut(text)){ await optOut(); await reply(OPT_OUT_REPLY, "optout"); return; }
+  // a stop request: a single stop word acts at once; a longer sentence that may mean stop is confirmed first
+  const pending = ((await contactRef.get()).data() || {}).pendingOptOutConfirm === true;
+  if(pending){
+    await contactRef.set({ pendingOptOutConfirm:false }, { merge:true });
+    const answer = optOutAnswer(text);
+    if(answer === "yes"){ await optOut(); await reply(OPT_OUT_REPLY, "optout"); return; }
+    // "no" or anything else: the conversation continues as normal below
+  } else if(text && isStrictOptOut(text)){ await optOut(); await reply(OPT_OUT_REPLY, "optout"); return; }
+  else if(text && isAmbiguousOptOut(text)){
+    await contactRef.set({ pendingOptOutConfirm:true }, { merge:true });
+    await reply("تقصد نوقف الرسائل عنك نهائياً؟ رد بـ «إيه» للإيقاف، أو «لا» ونكمل عادي.", "optout-check");
+    return;
+  }
   if(!text){ await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:"رسالة غير نصية" }, { merge:true }); return; }
   if(!settings.aiRepliesEnabled){ await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:"الرد الآلي موقف" }, { merge:true }); return; }
 
@@ -141,13 +153,24 @@ async function handleInbound(msg, contactName, settings){
   });
   if(!counted){ await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:"تجاوز حد الردود الآلية اليومي" }, { merge:true }); return; }
 
+  // a cap on AI replies for the whole shop per day
+  const shopCountedOk = await db.runTransaction(async tx=>{
+    const ref = db.collection("bot_usage").doc(today);
+    const u = (await tx.get(ref)).data() || {};
+    const used = u.aiCount || 0;
+    if(used >= (settings.aiDailyShopCap || 300)) return false;
+    tx.set(ref, { aiCount:used + 1 }, { merge:true });
+    return true;
+  });
+  if(!shopCountedOk){ await reply(HANDOFF_REPLY, "handoff"); await contactRef.set({ needsHuman:true, needsHumanAt:new Date().toISOString(), needsHumanReason:"تجاوز السقف اليومي للمحل" }, { merge:true }); return; }
+
   let draft = null;
   try{
     const [shop, histSnap] = await Promise.all([
       loadShopState(db),
       db.collection("bot_conversations").doc(mobile).collection("messages").orderBy("at", "desc").limit(12).get(),
     ]);
-    const ctx = buildCustomerContext(shop, mobile);
+    const ctx = buildCustomerContext(shop, mobile, text);
     const history = histSnap.docs.map(d=> d.data()).reverse().filter(m=> m.text).map(m=>({ direction:m.direction, text:m.text }));
     draft = await draftReply({ apiKey:ANTHROPIC_API_KEY.value(), ctx, history });
   }catch(e){ logger.error("AI reply failed", { mobile, error:String(e.message) }); }

@@ -29,7 +29,7 @@ function systemPrompt(ctx){
     ctx.customer ? JSON.stringify(ctx.customer) : "رقم غير مسجّل عندنا كمستفيد.",
     "",
     "آخر طلباته (الحالة الحالية لكل ثوب، والمبلغ المتبقي بالريال):",
-    ctx.invoices.length ? JSON.stringify(ctx.invoices) : "ما عنده طلبات مسجّلة.",
+    ctx.invoices === undefined ? "(ما انرسلت طلبات لهذا السؤال.)" : ctx.invoices.length ? JSON.stringify(ctx.invoices) : "ما عنده طلبات مسجّلة.",
   ].join("\n");
 }
 // history: [{direction:"in"|"out", text}] oldest first, ending with the new customer message

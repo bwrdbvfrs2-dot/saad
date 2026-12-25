@@ -57,10 +57,38 @@ test("customer context: only this number's orders, remaining computed like the a
       { id:"b", number:"8", date:"2026-09-02", customerMobile:"0559999999", garments:[{status:"جديد", price:999}], payments:[] },
     ],
   };
-  const ctx = buildCustomerContext(state, "0551112222");
+  const ctx = buildCustomerContext(state, "0551112222", "وش حالة طلبي؟");
   assert.equal(ctx.invoices.length, 1);
   assert.equal(ctx.invoices[0].remaining, 200);                  // 180 + 150 - 130
   assert.deepEqual(ctx.invoices[0].thobes.map(t=> t.status), ["جاهز للتسليم", "تم القص"]);
   assert.equal(ctx.shop.name, "محل الاختبار");
   assert.ok(!JSON.stringify(ctx).includes("999"));
+});
+
+const optout = require("../lib/optout");
+test("stop requests: a single stop word is clear, a longer sentence is asked about first", ()=>{
+  assert.equal(optout.isStrictOptOut("إيقاف"), true);
+  assert.equal(optout.isStrictOptOut("stop"), true);
+  assert.equal(optout.isStrictOptOut("لا ترسلون لي"), false);
+  assert.equal(optout.isAmbiguousOptOut("لا ترسلون لي"), true);
+  assert.equal(optout.isAmbiguousOptOut("إيقاف"), false);
+  assert.equal(optout.isAmbiguousOptOut("كم سعر الثوب؟"), false);
+});
+test("the answer to 'stop messaging you?'", ()=>{
+  assert.equal(optout.optOutAnswer("إيه"), "yes");
+  assert.equal(optout.optOutAnswer("ايه يوقف"), "yes");
+  assert.equal(optout.optOutAnswer("لا"), "no");
+  assert.equal(optout.optOutAnswer("وش الأخبار"), "other");
+});
+test("the AI gets only what the question needs", ()=>{
+  const state = { settings:{ shopName:"محل", shopPhone:"0500000000", shopAddress:"حي كذا" }, customers:[{ mobile:"0551234567", individuals:[{name:"أحمد"}], vip:true }],
+    invoices:[{ id:"i1", number:"10", date:"2026-12-01", customerMobile:"0551234567", garments:[{status:"جاهز", price:100}], payments:[] }] };
+  const plain = buildCustomerContext(state, "0551234567", "مرحبا");
+  assert.equal(plain.invoices, undefined);
+  assert.equal(plain.shop.address, undefined);
+  const addr = buildCustomerContext(state, "0551234567", "وين العنوان؟");
+  assert.equal(addr.shop.address, "حي كذا");
+  const orders = buildCustomerContext(state, "0551234567", "وش حالة طلبي؟");
+  assert.equal(orders.invoices.length, 1);
+  assert.equal(orders.customer.vip, undefined);
 });
