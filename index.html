@@ -73,6 +73,7 @@
     <button class="icon-btn" id="hamburgerBtn" title="القائمة" style="font-size:24px;"><i data-lucide="menu"></i></button>
     <button class="icon-btn" id="quickMenuToggleBtn" title="القائمة السريعة" style="font-size:22px;padding:8px 10px;"><i data-lucide="zap"></i></button>
     <button class="icon-btn" id="mailToggleBtn" title="البريد والطلبات" style="font-size:20px;padding:8px 10px;position:relative;"><i data-lucide="mail"></i><span id="mailBadge" style="display:none;position:absolute;top:2px;left:2px;background:var(--loss);color:#fff;font-size:10px;font-weight:700;border-radius:50%;min-width:16px;height:16px;line-height:16px;text-align:center;"></span></button>
+    <button class="icon-btn" id="waMailHeaderBtn" data-tab="waMail" title="بريد الواتساب" style="font-size:20px;padding:8px 10px;position:relative;"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#25D366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg><b class="wa-count" style="display:none;position:absolute;top:0;left:0;"></b></button>
     <button class="icon-btn" id="quickLabelBtn" title="طباعة ملصق سعر" style="font-size:20px;padding:8px 10px;"><i data-lucide="tag"></i></button>
     <button class="icon-btn" id="payrollToggleBtn" title="استحقاق ورواتب الموظفين" style="font-size:20px;padding:8px 10px;display:none;"><i data-lucide="banknote"></i></button>
     <div class="mark" id="topbarMark"></div>
@@ -278,6 +279,7 @@
   <button class="tab-btn hiddenForCashier" data-tab="purchaseReturns">↩<span>مرتجع مشتريات</span></button>
   <button class="tab-btn adminOnly" data-tab="payroll">💵<span>الرواتب</span></button>
   <button class="tab-btn" data-tab="mail">📬<span>البريد والطلبات</span></button>
+  <button class="tab-btn" data-tab="waMail" id="waMailNavBtn"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-3px;"><path fill="#25D366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg><span>بريد الواتساب</span><b class="wa-count" id="waMailCount" style="display:none;">0</b></button>
   <button class="tab-btn adminOnly" data-tab="settingsShop">🏪<span>بيانات المحل والفاتورة</span></button>
   <button class="tab-btn adminOnly" data-tab="settingsFinance">💰<span>المالية والتكاليف</span></button>
   <button class="tab-btn adminOnly" data-tab="settingsUsers">🔐<span>المستخدمين والصلاحيات</span></button>
@@ -1441,6 +1443,14 @@
 
 </div>
 
+<div class="tab-panel" id="tab-waMail">
+<div class="panel">
+  <h2>بريد الواتساب</h2>
+  <p class="sub">تنبيه فقط: أرقام العملاء اللي رسائلهم تنتظر موظف. الرد يكون من تطبيق واتساب بزنس على جوال المحل، والعدد ينقص لحاله لما يرد.</p>
+  <div id="waMailList"></div>
+</div>
+</div>
+
 <div class="tab-panel" id="tab-bot">
 <div class="panel">
   <h2>وطني بوت — عناية المستفيدين</h2>
@@ -1984,6 +1994,7 @@
 <script src="js/reports-admin.js"></script>
 <script src="js/debt-report.js"></script>
 <script src="js/watani-bot.js"></script>
+<script src="js/wa-mail.js"></script>
 <script src="js/repairs.js"></script>
 </body>
 </html>

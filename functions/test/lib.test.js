@@ -109,3 +109,21 @@ test("new leads switch removes Excel numbers from the daily list", ()=>{
   assert.equal(on.list.length, 1);
   assert.equal(off.list.length, 0);
 });
+
+const providers = require("../lib/providers");
+test("providers: each answer is read the same way, and a bad answer is not used", ()=>{
+  assert.deepEqual(providers.parseAnswer('{"reply":"هلا","needs_human":false,"opt_out":false}'), { reply:"هلا", needsHuman:false, optOut:false });
+  assert.equal(providers.parseAnswer('{"reply":"  ","needs_human":false,"opt_out":false}'), null);
+  assert.equal(providers.parseAnswer("مو JSON"), null);
+});
+test("providers: request bodies carry the same instructions for ChatGPT and Gemini", ()=>{
+  const ctx = { shop:{ name:"محل" }, customer:null, invoices:[] };
+  const hist = [{ direction:"in", text:"السلام" }, { direction:"out", text:"هلا" }, { direction:"in", text:"وش الأسعار؟" }];
+  const o = providers.openaiBody("gpt-x", ctx, hist);
+  assert.equal(o.model, "gpt-x");
+  assert.equal(o.messages[0].role, "system");
+  assert.equal(o.messages[o.messages.length-1].content, "وش الأسعار؟");
+  const g = providers.geminiBody(ctx, hist);
+  assert.equal(g.contents[1].role, "model");
+  assert.equal(g.generationConfig.responseMimeType, "application/json");
+});

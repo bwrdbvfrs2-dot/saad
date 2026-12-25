@@ -239,7 +239,7 @@ function normalizeState(){
   // tabs added in earlier versions, handed to the staff roles once per role — they used to be pushed back
   // on every load, so the manager couldn't take any of them away from a role
   const ONE_TIME_ROLE_TABS = {
-    "*": ["shiftClose","vouchers","production","mail"],
+    "*": ["shiftClose","vouchers","production","mail","waMail"],
     "محاسب": ["dashboard","report-noFabricWage","report-topExpenses","report-expenseSubItems","expenses","customerDebts"],
     "كاشير": ["customerDebts"],
   };
@@ -1299,6 +1299,7 @@ const NAV_GROUPS = [
     {tab:"report-customers", label:"تقرير المستفيدين"},
     {tab:"report-broadcastCampaign", label:"قوائم البث والعروض الخاصة"},
     {tab:"bot", label:"وطني بوت"},
+    {tab:"waMail", label:"بريد الواتساب"},
   ]},
   {title:"المخزون", color:"#8a6d3b", items:[
     {tab:"itemCards", label:"كروت الأصناف"},
