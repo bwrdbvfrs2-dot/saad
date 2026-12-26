@@ -939,7 +939,7 @@ function renderDashboardKPIs(){
     kpiCard("c-sales","receipt","إجمالي فواتير اليوم", fmtSar(invoicedToday)+" ﷼") +
     kpiCard("c-count","file-text","فواتير اليوم", `${todaysInvoices.length} فاتورة`, `${garmentsToday} ثوب`+(todaysSalesInvoices.length?` · ${todaysSalesInvoices.length} مبيعات`:"")) +
     (()=>{ const b = shopBalancesSummary();
-      const sub = `مسلّم وما تسدد ${fmtSar(b.customers+b.credit)} (داخل) · تحت التفصيل ${fmtSar(b.inProgress)} (داخل) · ديون سابقة ${fmtSar(b.opening)} (مو داخل) · الفرق عن بطاقة الديون ${fmtSar(b.opening-b.inProgress)}`;
+      const sub = `مسلّم وما تسدد ${fmtSar(b.customers+b.credit)} (داخل) · تحت التفصيل ${fmtSar(b.inProgress)} (داخل)`;
       return kpiCard("c-due","wallet","مبالغ مستحقة", totalDue.toFixed(0)+" ﷼", sub); })() +
     kpiCard("c-progress","loader","قيد التنفيذ", `${inProgressCount} ثوب`) +
     capacityKpi(garmentsNotSewnCount()) +
