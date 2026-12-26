@@ -110,6 +110,11 @@
 <div class="tab-panel active" id="tab-dashboard">
 <div class="kpi-grid" id="dashboardKpiGrid"></div>
 
+<div class="dash-charts">
+  <div class="panel dc-bars-panel"><h2>الثياب في كل مرحلة</h2><p class="sub">نفس الأرقام اللي في «توزيع العمل الحالي» تحت.</p><div id="dcBars"></div></div>
+  <div class="panel dc-donut-panel"><h2>توزيع الثياب</h2><p class="sub">حصة كل مرحلة من مجموع الثياب الظاهرة.</p><div id="dcDonut"></div></div>
+</div>
+
 <div class="panel" style="margin-top:16px;">
   <h2>المتأخرات وتسليم اليوم</h2>
   <p class="sub">نظرة سريعة على الطلبات اللي تحتاج انتباه الآن — اضغط "فتح" لتوصل للطلب مباشرة بشاشة التوزيع.</p>
@@ -145,6 +150,10 @@
     <button class="btn btn-gold btn-sm" id="sensitivePinSubmitBtn">دخول</button>
   </div>
   <div id="sensitiveContent" style="display:none;">
+    <div class="dash-charts fin-charts">
+      <div class="panel dc-bars-panel"><h2>المبيعات والتكاليف والربح</h2><p class="sub">نفس أرقام البطاقات تحت (الشهر الحالي).</p><div id="finBars"></div></div>
+      <div class="panel dc-donut-panel"><h2>من المبيعات: تكاليف وربح</h2><p class="sub">حصة التكاليف والربح من إجمالي المبيعات المحققة.</p><div id="finDonut"></div></div>
+    </div>
     <div class="stats" id="sensitiveStatsGrid"></div>
     <div id="sensitiveDetailView"></div>
     <div class="stitch"></div>
@@ -1469,6 +1478,12 @@
 <div class="panel">
   <h2>تقرير النمو</h2>
   <p class="sub">يقارن كل شهر مقفل بالشهر اللي قبله (نمو شهري) وبنفس الشهر بالسنة اللي قبلها (نمو سنوي) — بناءً على أرقام الإقفال المجمّدة فقط.</p>
+  <div class="dash-kpis growth-kpis" id="growthKpis"></div>
+  <div class="dash-charts growth-charts">
+    <div class="panel dc-bars-panel"><h2>المبيعات الشهرية</h2><p class="sub">آخر ستة أشهر مقفلة (المبيعات المفوترة).</p><div id="gcMonthly"></div></div>
+    <div class="panel dc-donut-panel"><h2>المبيعات الربعية</h2><p class="sub">كل ربع = ثلاثة أشهر مقفلة كاملة.</p><div id="gcQuarterly"></div></div>
+    <div class="panel dc-bars-panel"><h2>المبيعات السنوية</h2><p class="sub">مجموع الأشهر المقفلة في كل سنة (الفترة الناقصة يظهر عدد أشهرها).</p><div id="gcYearly"></div></div>
+  </div>
   <h3 style="margin:14px 0 6px;font-size:14px;">المبيعات اليومية — نفس اليوم عبر أسابيع الشهر</h3>
   <p class="sub">كل سطر يوم من أيام الأسبوع، وكل عمود أسبوع من الشهر (الأسبوع الأول = أيام 1-7، الثاني 8-14، الثالث 15-21، الرابع 22-28، الخامس 29-31). تحت كل رقم نسبة تغيّره عن نفس اليوم بالأسبوع اللي قبله.</p>
   <div class="row-2">
@@ -2001,6 +2016,7 @@
 <script src="js/debt-report.js"></script>
 <script src="js/watani-bot.js"></script>
 <script src="js/wa-mail.js"></script>
+<script src="js/dash-charts.js"></script>
 <script src="js/repairs.js"></script>
 </body>
 </html>
