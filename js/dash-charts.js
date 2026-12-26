@@ -3,6 +3,9 @@
   const COLORS = ["#1F9D5C","#2F6FB0","#E0872E","#7D5FB0","#DC3545","#8EA0C4"];
   let lastKey = null;
   function esc2(s){ return String(s).replace(/[&<>"]/g, ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[ch]); }
+  // ألوان المراحل ثابتة حسب المرحلة (تم التسليم أخضر)
+  const STAGE_COLORS = {"تحت القيد الجديد":"#DC3545","تم القص":"#E0872E","تم التفصيل":"#F2C200","جاهز للتسليم":"#7BC96F","تم التسليم":"#1F7A46"};
+  function stageColor(label, i){ return STAGE_COLORS[label] || COLORS[i%COLORS.length]; }
   function readStages(){
     return Array.from(document.querySelectorAll("#dashboardWorkDistribution .report-card")).map(c=>({
       label: (c.querySelector(".badge")||{}).textContent || "",
@@ -19,7 +22,7 @@
     if(!data.length){ bars.innerHTML = '<p class="sub">ما فيه بيانات بعد</p>'; donut.innerHTML = ""; return; }
     const total = data.reduce((a,d)=>a+d.value, 0);
     const max = Math.max(1, ...data.map(d=>d.value));
-    bars.innerHTML = data.map((d,i)=>`<div class="dc-bar-row"><span class="dc-bar-lbl">${esc2(d.label)}</span><div class="dc-bar-track"><i style="width:${(d.value/max*100).toFixed(1)}%;background:${COLORS[i%COLORS.length]}"></i></div><b>${d.value}</b></div>`).join("");
+    bars.innerHTML = data.map((d,i)=>`<div class="dc-bar-row"><span class="dc-bar-lbl">${esc2(d.label)}</span><div class="dc-bar-track"><i style="width:${(d.value/max*100).toFixed(1)}%;background:${stageColor(d.label,i)}"></i></div><b>${d.value}</b></div>`).join("");
     const R = 52, C = 2*Math.PI*R; let off = 0;
     const segs = total ? data.map((d,i)=>{
       const len = d.value/total*C;
