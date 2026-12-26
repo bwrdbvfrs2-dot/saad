@@ -914,7 +914,10 @@ function renderDashboardKPIs(){
     + (state.legacyPayments||[]).filter(l=>l.date===today).reduce((a,l)=>a+l.amount,0)
     + (state.openingDebtPayments||[]).filter(p=>p.date===today).reduce((a,p)=>a+(p.cash||0)+(p.network||0),0);
   const {cuttingOverdue, deliveryOverdue, dueToday} = computeOverdueLists();
-  const overdueCount = cuttingOverdue.length + deliveryOverdue.length;
+  // كل ثوب ينعد مرة وحدة: الاتحاد بين قائمة القص وقائمة التسليم (نفس الثوب ما ينعد مرتين)
+  const overdueSet = new Set([...cuttingOverdue, ...deliveryOverdue].map(x=>x.g));
+  const overdueCount = overdueSet.size;
+  const overdueSplit = `على القص ${cuttingOverdue.length} · عن التسليم ${deliveryOverdue.length}`;
   const pending = allPendingGarments();
   const readyCount = pending.filter(({g})=> g.status==="جاهز").length;
   // ready and not picked up, from every month (this month's «جاهز» + earlier months' «معلقة»)
@@ -941,7 +944,7 @@ function renderDashboardKPIs(){
     kpiCard("c-progress","loader","قيد التنفيذ", `${inProgressCount} ثوب`) +
     capacityKpi(garmentsNotSewnCount()) +
     kpiCard("c-ready","check-circle-2","جاهز ما انسلّم (كل الأشهر)", `${readyAll.length} ثوب`, (readyPrev?`منها ${readyPrev} من أشهر سابقة · `:"")+"اضغط للقائمة والتذكير", {onclick:"openReadyUndeliveredList()", title:"اضغط للقائمة مع إرسال تذكير"}) +
-    kpiCard("c-overdue","alert-triangle","متأخر", `${overdueCount} ثوب`);
+    kpiCard("c-overdue","alert-triangle","متأخر", `${overdueCount} ثوب`, overdueSplit);
   refreshLucideIcons();
 }
 // thobes the tailors still have to sew (sewn ones waiting for quality check, and ready ones, don't count)
@@ -958,7 +961,7 @@ function capacityKpi(notSewn){
   const opt = {onclick:"switchTab('production')", title:"من شاشة الإنتاج: القدرة المتبقية حتى نهاية الشهر ناقص الثياب اللي ما تفصّلت (الجاهزة ما تنحسب)"};
   if(cap<=0) return kpiCard("c-count","gauge","القدرة المتبقية للاستقبال", "—", "حدد الهدف اليومي للخياطين", opt);
   return kpiCard("c-count","gauge","القدرة المتبقية للاستقبال", left<0 ? `متجاوز ${Math.abs(left)} ثوب` : `${left} ثوب`,
-    `قدرة الشهر ${cap} − ما تفصّل ${notSewn}`, {...opt, valColor: left<0 ? "var(--loss)" : ""});
+    `قدرة الشهر ${cap} − باقي ما تفصّل ${notSewn}`, {...opt, valColor: left<0 ? "var(--loss)" : ""});
 }
 // garments balance for a month: what came in (carried from before + received this month) must equal what went out
 // (sewn this month + carried to the next month). A garment that doesn't balance is listed.

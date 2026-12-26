@@ -1466,3 +1466,19 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 #tab-invoice .inv-head h2{color:var(--on-accent);font-size:22px;}
 #tab-invoice .inv-head .inv-num-pill{background:rgba(255,255,255,.16);border:none;color:var(--on-accent);box-shadow:none;}
 #tab-invoice .inv-head .inv-num-pill b{color:var(--on-accent);}
+
+/* كل المربعات بيضاء سادة (بدون مربع أخضر مميز) */
+#tab-dashboard #dashboardKpiGrid .kpi-card:first-child,
+#tab-growth .growth-kpis .kpi-card:first-child,
+#tab-sensitiveFinancials #sensitiveStatsGrid .stat-card:first-child{background:var(--surface);border-color:var(--dz-line,#E6E9EE);box-shadow:0 1px 2px rgba(16,24,40,.05),0 14px 30px -22px rgba(16,24,40,.28);}
+#tab-dashboard #dashboardKpiGrid .kpi-card:first-child .kpi-lbl,#tab-dashboard #dashboardKpiGrid .kpi-card:first-child .kpi-sub,#tab-dashboard #dashboardKpiGrid .kpi-card:first-child .kpi-val,
+#tab-growth .growth-kpis .kpi-card:first-child .kpi-lbl,#tab-growth .growth-kpis .kpi-card:first-child .kpi-sub,#tab-growth .growth-kpis .kpi-card:first-child .kpi-val,
+#tab-sensitiveFinancials #sensitiveStatsGrid .stat-card:first-child .lbl,#tab-sensitiveFinancials #sensitiveStatsGrid .stat-card:first-child .val,#tab-sensitiveFinancials #sensitiveStatsGrid .stat-card:first-child .sub{color:var(--dz-ink,var(--ivory)) !important;}
+#tab-dashboard #dashboardKpiGrid .kpi-card:first-child .kpi-icon,#tab-growth .growth-kpis .kpi-card:first-child .kpi-icon{background:var(--surface2);color:var(--dz-ink,var(--ivory));}
+
+/* ألوان المراحل الموحدة في كل الجداول والشارات: تحت القيد رصاصي، تم القص أزرق، تم التفصيل بيج، جاهز أخضر فاتح، تم التسليم أخضر غامق */
+.badge.b-new{background:#8A9099;color:#fff;border-color:#8A9099;}
+.badge.b-cut{background:#2F6FB0;color:#fff;border-color:#2F6FB0;}
+.badge.b-sewn{background:#D8C3A0;color:#1B1F1E;border-color:#D8C3A0;}
+.badge.b-ready{background:#7BC96F;color:#1B1F1E;border-color:#7BC96F;}
+.badge.b-done{background:#1F7A46;color:#fff;border-color:#1F7A46;}
