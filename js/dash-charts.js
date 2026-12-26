@@ -4,7 +4,7 @@
   let lastKey = null;
   function esc2(s){ return String(s).replace(/[&<>"]/g, ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[ch]); }
   // ألوان المراحل ثابتة حسب المرحلة (تم التسليم أخضر)
-  const STAGE_COLORS = {"تحت القيد الجديد":"#DC3545","تم القص":"#E0872E","تم التفصيل":"#F2C200","جاهز للتسليم":"#7BC96F","تم التسليم":"#1F7A46"};
+  const STAGE_COLORS = {"تحت القيد الجديد":"#8A9099","تم القص":"#2F6FB0","تم التفصيل":"#D8C3A0","جاهز للتسليم":"#7BC96F","تم التسليم":"#1F7A46"};
   function stageColor(label, i){ return STAGE_COLORS[label] || COLORS[i%COLORS.length]; }
   function readStages(){
     return Array.from(document.querySelectorAll("#dashboardWorkDistribution .report-card")).map(c=>({
@@ -26,11 +26,11 @@
     const R = 52, C = 2*Math.PI*R; let off = 0;
     const segs = total ? data.map((d,i)=>{
       const len = d.value/total*C;
-      const s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${COLORS[i%COLORS.length]}" stroke-width="18" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`;
+      const s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${stageColor(d.label,i)}" stroke-width="18" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`;
       off += len; return s;
     }).join("") : "";
     donut.innerHTML = `<div class="dc-donut-wrap"><svg viewBox="0 0 140 140" width="160" height="160" role="img" aria-label="توزيع الثياب حسب المرحلة"><circle r="${R}" cx="70" cy="70" fill="none" stroke="#E3E5E8" stroke-width="18"/>${segs}</svg><div class="dc-center"><b>${total}</b><span>ثوب</span></div></div>
-      <ul class="dc-legend">${data.map((d,i)=>`<li><i style="background:${COLORS[i%COLORS.length]}"></i>${esc2(d.label)}<b>${d.value}</b></li>`).join("")}</ul>`;
+      <ul class="dc-legend">${data.map((d,i)=>`<li><i style="background:${stageColor(d.label,i)}"></i>${esc2(d.label)}<b>${d.value}</b></li>`).join("")}</ul>`;
   }
 
   // الإحصائيات المالية: نفس شكل الرسوم، تقرأ البطاقات الظاهرة (المبيعات والتكاليف والربح)
