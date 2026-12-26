@@ -1043,3 +1043,426 @@ html[data-mode="dark"] .pk-main mark{background:#6B5A12;}
 .box-seg button[hidden]{display:none !important;}
 /* بريد الواتساب: العدد الأحمر على زره */
 .wa-count{display:inline-block;background:#d93025;color:#fff;border-radius:999px;min-width:18px;padding:0 6px;font-size:11px;line-height:18px;text-align:center;margin-inline-start:4px;font-weight:800;}
+
+/* ===== تصميم جديد لصفحة «فاتورة تفصيل جديدة» (شكل بس: ما فيه تغيير في الحسابات أو الحقول أو الأزرار) ===== */
+#tab-invoice{--inv-ink:var(--ivory);--inv-line:#E6E9EE;--inv-soft:#F7F8FA;--inv-shadow:0 1px 2px rgba(16,24,40,.05),0 10px 26px -18px rgba(16,24,40,.22);}
+#tab-invoice .panel.inv-form{background:transparent;border:none;box-shadow:none;padding:0;margin-top:0;}
+#tab-invoice .inv-head{margin:6px 0 16px;gap:12px;}
+#tab-invoice .inv-head h2{font-size:26px;font-weight:800;letter-spacing:-.3px;line-height:1.2;color:var(--inv-ink);}
+#tab-invoice .inv-num-pill{background:var(--surface);border:1px solid var(--inv-line);box-shadow:var(--inv-shadow);border-radius:999px;padding:7px 14px;font-size:13px;color:var(--muted);}
+#tab-invoice .inv-num-pill b{color:var(--inv-ink);font-weight:800;margin-inline-start:4px;}
+
+/* الخطوات: شريط مرتب بدوائر أرقام واضحة */
+#tab-invoice .inv-steps{background:var(--surface);border:1px solid var(--inv-line);border-radius:18px;padding:6px;gap:4px;box-shadow:var(--inv-shadow);margin-bottom:16px;}
+#tab-invoice .inv-steps button{min-height:50px;border-radius:14px;font-size:14px;font-weight:600;color:var(--muted);gap:10px;}
+#tab-invoice .inv-steps button i{width:28px;height:28px;font-size:13px;border-color:var(--inv-line);background:var(--inv-soft);}
+#tab-invoice .inv-steps button:hover{background:var(--inv-soft);}
+#tab-invoice .inv-steps button.current{background:var(--surface3);color:var(--inv-ink);}
+#tab-invoice .inv-steps button.current i{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:0 0 0 4px var(--surface3);}
+#tab-invoice .inv-steps button.done i{background:var(--profit);border-color:var(--profit);color:#fff;}
+#tab-invoice .inv-steps button.done{color:var(--inv-ink);}
+
+/* البطاقات */
+#tab-invoice .inv-card{background:var(--surface);border:1px solid var(--inv-line);border-radius:20px;padding:22px 24px;margin-bottom:16px;box-shadow:var(--inv-shadow);}
+#tab-invoice .inv-card-title{font-size:17px;font-weight:800;color:var(--inv-ink);margin:0 0 16px;display:flex;align-items:center;gap:10px;}
+#tab-invoice .inv-card-title::before{content:"";width:6px;height:18px;border-radius:4px;background:var(--accent);flex-shrink:0;}
+#tab-invoice .inv-card-head{margin-bottom:16px;}
+#tab-invoice .inv-card-head .inv-card-title{margin:0;}
+
+/* الحقول */
+#tab-invoice .field label,#tab-invoice .inv-stepper label{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px;}
+#tab-invoice input:not([type=checkbox]):not([type=radio]),#tab-invoice select,#tab-invoice textarea{min-height:48px;border-radius:12px;background:var(--inv-soft);border:1px solid var(--inv-line);font-size:15px;padding:10px 14px;transition:border-color .15s var(--ease),box-shadow .15s var(--ease),background .15s var(--ease);}
+#tab-invoice input:focus,#tab-invoice select:focus,#tab-invoice textarea:focus{background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 4px var(--focus-ring);}
+#tab-invoice input[readonly]{background:var(--surface2);color:var(--muted);}
+#tab-invoice .inv-cust-grid{gap:16px;}
+#tab-invoice .inv-stepper{background:var(--inv-soft);border:1px solid var(--inv-line);border-radius:14px;padding:6px;}
+#tab-invoice .inv-stepper input{min-height:40px;width:70px;border-radius:10px;background:var(--surface);}
+#tab-invoice .step-btn{width:40px;height:40px;border-radius:10px;background:var(--surface);border:1px solid var(--inv-line);font-size:18px;font-weight:700;color:var(--inv-ink);}
+
+/* الأزرار */
+#tab-invoice .btn{min-height:48px;border-radius:14px;font-weight:700;font-size:14.5px;}
+#tab-invoice .btn-gold{background:var(--accent);color:var(--on-accent);box-shadow:0 10px 22px -12px var(--accent);}
+#tab-invoice .btn-gold:hover{background:var(--accent-hover);box-shadow:0 12px 24px -12px var(--accent);}
+#tab-invoice .btn-ghost{background:var(--surface);border:1px solid var(--inv-line);color:var(--inv-ink);}
+#tab-invoice .btn-ghost:hover{border-color:var(--accent);}
+#tab-invoice .btn-sm{min-height:40px;border-radius:12px;font-size:13.5px;}
+#tab-invoice .pay-seg{height:48px;border-radius:12px;background:var(--inv-soft);border-color:var(--inv-line);padding:4px;gap:4px;}
+#tab-invoice .pay-seg button{border-radius:9px;}
+#tab-invoice .pay-seg .on{background:var(--surface);box-shadow:0 1px 3px rgba(16,24,40,.12);color:var(--inv-ink);}
+
+/* الخلاصة الجانبية */
+#tab-invoice #invSideSummary{background:var(--surface);border:1px solid var(--inv-line);border-radius:20px;padding:22px 22px 20px;box-shadow:var(--inv-shadow);}
+#tab-invoice #invSideSummary h3{font-size:17px;font-weight:800;color:var(--inv-ink);margin:0 0 14px;}
+#tab-invoice #invSideSummary .iss-row{padding:11px 0;border-bottom:1px solid var(--inv-line);font-size:14px;color:var(--muted);}
+#tab-invoice #invSideSummary .iss-row b{color:var(--inv-ink);font-weight:800;}
+#tab-invoice #invSideSummary .iss-btn{min-height:48px;border-radius:14px;}
+#tab-invoice #invSideSummary .iss-small{gap:8px;}
+#tab-invoice #invSideSummary .iss-small .btn{min-height:42px;}
+
+/* الجوال: مسافات أريح وأزرار بعرض كامل */
+@media (max-width:760px){
+  #tab-invoice .inv-head h2{font-size:22px;}
+  #tab-invoice .inv-card{padding:18px 16px;border-radius:18px;}
+  #tab-invoice .inv-steps{border-radius:16px;display:grid;grid-template-columns:1fr 1fr;overflow:visible;}
+  #tab-invoice .inv-steps button{min-height:46px;font-size:13px;padding:0 8px;justify-content:flex-start;}
+  #tab-invoice .inv-cust-grid{gap:12px;}
+}
+
+/* ===== تصميم جديد: لوحة التحكم + الإحصائيات المالية الحساسة (شكل بس: ما فيه تغيير في الأرقام أو الحسابات) ===== */
+#tab-dashboard, #tab-sensitiveFinancials{--dz-ink:var(--ivory);--dz-line:#E6E9EE;--dz-soft:#F7F8FA;--dz-shadow:0 1px 2px rgba(16,24,40,.05),0 14px 30px -22px rgba(16,24,40,.28);}
+@media(min-width:901px){ #tab-dashboard, #tab-sensitiveFinancials{max-width:none;} }
+
+/* بطاقات الأرقام */
+#tab-dashboard .kpi-grid{gap:16px;}
+#tab-dashboard .kpi-card{background:var(--surface);border:1px solid var(--dz-line);border-radius:22px;padding:20px 20px 18px;box-shadow:var(--dz-shadow);min-height:132px;}
+#tab-dashboard .kpi-card::before{display:none;}
+#tab-dashboard .kpi-card .kpi-top{margin-bottom:14px;}
+#tab-dashboard .kpi-card .kpi-lbl{font-size:13px;font-weight:600;color:var(--muted);}
+#tab-dashboard .kpi-card .kpi-icon{border-radius:12px;width:36px;height:36px;background:var(--surface2);color:var(--dz-ink);}
+#tab-dashboard .kpi-card .kpi-val{font-size:28px;font-weight:800;letter-spacing:-.4px;color:var(--dz-ink);line-height:1.15;}
+#tab-dashboard .kpi-card .kpi-sub{color:var(--muted);opacity:1;font-weight:500;}
+/* البطاقة المميزة: أول بطاقة بخلفية خضراء كاملة (اللون من إعدادات البرنامج) */
+#tab-dashboard #dashboardKpiGrid .kpi-card:first-child{background:var(--gold);border-color:var(--gold);box-shadow:0 18px 34px -20px var(--gold);--accent:var(--gold);}
+#tab-dashboard #dashboardKpiGrid .kpi-card:first-child .kpi-icon{background:rgba(255,255,255,.16);color:var(--on-accent);}
+#tab-dashboard #dashboardKpiGrid .kpi-card:first-child .kpi-lbl,
+#tab-dashboard #dashboardKpiGrid .kpi-card:first-child .kpi-sub{color:var(--on-accent);opacity:.82;}
+#tab-dashboard #dashboardKpiGrid .kpi-card:first-child .kpi-val{color:var(--on-accent);}
+
+/* الأقسام: بطاقات بيضاء بحواف ناعمة */
+#tab-dashboard > .panel, #tab-sensitiveFinancials > .panel{background:var(--surface);border:1px solid var(--dz-line);border-radius:22px;box-shadow:var(--dz-shadow);padding:22px 24px;margin-top:16px;}
+#tab-dashboard > .panel > h2, #tab-sensitiveFinancials > .panel > h2{font-size:17px;font-weight:800;color:var(--dz-ink);margin:0 0 4px;}
+#tab-dashboard .panel .sub{font-size:13px;}
+
+/* الرسوم */
+#tab-dashboard .dash-charts{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-top:16px;}
+#tab-dashboard .dash-charts > .panel{margin-top:0;}
+#tab-dashboard .dc-bar-row{display:grid;grid-template-columns:118px 1fr 44px;gap:12px;align-items:center;margin:12px 0;}
+#tab-dashboard .dc-bar-lbl{font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#tab-dashboard .dc-bar-track{height:14px;background:var(--surface3);border-radius:999px;overflow:hidden;}
+#tab-dashboard .dc-bar-track i{display:block;height:100%;border-radius:999px;transition:width .4s var(--ease);}
+#tab-dashboard .dc-bar-row b{font-weight:800;text-align:end;color:var(--dz-ink);}
+#tab-dashboard #dcDonut{display:flex;flex-direction:column;align-items:center;}
+#tab-dashboard .dc-donut-wrap{position:relative;width:160px;height:160px;}
+#tab-dashboard .dc-donut-wrap svg{display:block;}
+#tab-dashboard .dc-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+#tab-dashboard .dc-center b{font-size:26px;font-weight:800;color:var(--dz-ink);line-height:1;}
+#tab-dashboard .dc-center span{font-size:12px;color:var(--muted);margin-top:4px;}
+#tab-dashboard .dc-legend{list-style:none;padding:0;margin:14px 0 0;width:100%;}
+#tab-dashboard .dc-legend li{display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;border-bottom:1px solid var(--dz-line);color:var(--muted);}
+#tab-dashboard .dc-legend i{width:10px;height:10px;border-radius:3px;flex-shrink:0;}
+#tab-dashboard .dc-legend b{margin-inline-start:auto;color:var(--dz-ink);font-weight:800;}
+
+/* الإحصائيات المالية الحساسة */
+#tab-sensitiveFinancials .stat-card{border-radius:20px;border:1px solid var(--dz-line);box-shadow:var(--dz-shadow);padding:18px 20px;}
+#tab-sensitiveFinancials .stat-card .val{font-size:26px;font-weight:800;}
+
+@media(max-width:900px){
+  #tab-dashboard .dash-charts{grid-template-columns:1fr;}
+  #tab-dashboard .kpi-card{min-height:0;padding:16px;}
+  #tab-dashboard .kpi-card .kpi-val{font-size:24px;}
+}
+@media(max-width:700px){
+  #tab-dashboard .dc-bar-row{grid-template-columns:96px 1fr 36px;gap:8px;}
+  #tab-dashboard > .panel, #tab-sensitiveFinancials > .panel{padding:18px 16px;border-radius:20px;}
+}
+#tab-sensitiveFinancials .stats{gap:14px;}
+#tab-sensitiveFinancials .stat-card::before{display:none;}
+#tab-sensitiveFinancials .stat-card{border-inline-start:1px solid var(--dz-line);padding:18px 20px 16px;min-height:112px;}
+#tab-sensitiveFinancials .stat-card .lbl{font-size:13px;font-weight:600;color:var(--muted);line-height:1.5;}
+
+/* الإحصائيات المالية الحساسة: تصميم أقوى (شكل بس) */
+#tab-sensitiveFinancials > .panel{padding:0 0 24px;overflow:hidden;}
+#tab-sensitiveFinancials > .panel > h2{background:var(--gold);color:var(--on-accent);margin:0 0 22px;padding:26px 28px 22px;font-size:22px;font-weight:800;letter-spacing:-.2px;border-radius:0;}
+#tab-sensitiveFinancials #sensitiveContent, #tab-sensitiveFinancials #sensitivePinGate{padding:0 24px;}
+#tab-sensitiveFinancials .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;}
+#tab-sensitiveFinancials .stat-card{border-radius:22px;padding:22px 22px 20px;min-height:136px;background:var(--surface);box-shadow:var(--dz-shadow);}
+#tab-sensitiveFinancials .stat-card .lbl{font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:10px;}
+#tab-sensitiveFinancials .stat-card .val{font-size:30px;font-weight:800;letter-spacing:-.5px;line-height:1.15;}
+#tab-sensitiveFinancials .stat-card:nth-child(-n+4){background:var(--surface2);border-color:var(--gold);box-shadow:inset 0 3px 0 var(--gold),var(--dz-shadow);}
+#tab-sensitiveFinancials #sensitiveDetailView{margin-top:4px;}
+#tab-sensitiveFinancials > .panel > .stitch{margin:24px 0 16px;}
+#tab-sensitiveFinancials > .panel h3{margin:0 24px 12px;font-size:16px;font-weight:800;color:var(--dz-ink);}
+@media(max-width:1100px){ #tab-sensitiveFinancials .stats{grid-template-columns:repeat(2,minmax(0,1fr));} }
+@media(max-width:700px){
+  #tab-sensitiveFinancials > .panel > h2{font-size:19px;padding:20px 18px 18px;}
+  #tab-sensitiveFinancials #sensitiveContent, #tab-sensitiveFinancials #sensitivePinGate{padding:0 14px;}
+  #tab-sensitiveFinancials .stats{gap:12px;}
+  #tab-sensitiveFinancials .stat-card{padding:16px;min-height:118px;}
+  #tab-sensitiveFinancials .stat-card .val{font-size:24px;}
+  #tab-sensitiveFinancials > .panel h3{margin:0 14px 12px;}
+}
+
+/* الإحصائيات المالية: نفس رسوم لوحة التحكم */
+#tab-sensitiveFinancials .dash-charts{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-top:16px;}
+#tab-sensitiveFinancials .dash-charts > .panel{margin-top:0;}
+#tab-sensitiveFinancials .dc-bar-row{display:grid;grid-template-columns:118px 1fr 44px;gap:12px;align-items:center;margin:12px 0;}
+#tab-sensitiveFinancials .dc-bar-lbl{font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#tab-sensitiveFinancials .dc-bar-track{height:14px;background:var(--surface3);border-radius:999px;overflow:hidden;}
+#tab-sensitiveFinancials .dc-bar-track i{display:block;height:100%;border-radius:999px;transition:width .4s var(--ease);}
+#tab-sensitiveFinancials .dc-bar-row b{font-weight:800;text-align:end;color:var(--dz-ink);}
+#tab-sensitiveFinancials #dcDonut{display:flex;flex-direction:column;align-items:center;}
+#tab-sensitiveFinancials .dc-donut-wrap{position:relative;width:160px;height:160px;}
+#tab-sensitiveFinancials .dc-donut-wrap svg{display:block;}
+#tab-sensitiveFinancials .dc-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+#tab-sensitiveFinancials .dc-center b{font-size:26px;font-weight:800;color:var(--dz-ink);line-height:1;}
+#tab-sensitiveFinancials .dc-center span{font-size:12px;color:var(--muted);margin-top:4px;}
+#tab-sensitiveFinancials .dc-legend{list-style:none;padding:0;margin:14px 0 0;width:100%;}
+#tab-sensitiveFinancials .dc-legend li{display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 0;border-bottom:1px solid var(--dz-line);color:var(--muted);}
+#tab-sensitiveFinancials .dc-legend i{width:10px;height:10px;border-radius:3px;flex-shrink:0;}
+#tab-sensitiveFinancials .dc-legend b{margin-inline-start:auto;color:var(--dz-ink);font-weight:800;}
+#tab-sensitiveFinancials .dash-charts{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin:0 24px 16px;}
+#tab-sensitiveFinancials .dash-charts > .panel{margin-top:0;box-shadow:var(--dz-shadow);}
+#tab-sensitiveFinancials #sensitiveStatsGrid .stat-card:first-child{background:var(--gold);border-color:var(--gold);box-shadow:0 18px 34px -20px var(--gold);}
+#tab-sensitiveFinancials #sensitiveStatsGrid .stat-card:first-child .lbl,#tab-sensitiveFinancials #sensitiveStatsGrid .stat-card:first-child .val,#tab-sensitiveFinancials #sensitiveStatsGrid .stat-card:first-child .sub{color:var(--on-accent) !important;}
+@media(max-width:900px){ #tab-sensitiveFinancials .dash-charts{grid-template-columns:1fr;margin:0 14px 14px;} }
+
+/* الإحصائيات المالية: نفس ترتيب لوحة التحكم (البطاقات فوق، والرسوم تحتها) */
+#tab-sensitiveFinancials > .panel{background:transparent;border:none;box-shadow:none;padding:0;overflow:visible;}
+#tab-sensitiveFinancials > .panel > h2{background:none;color:var(--dz-ink);margin:0 0 14px;padding:0;font-size:20px;font-weight:800;}
+#tab-sensitiveFinancials #sensitiveContent{display:flex;flex-direction:column;gap:16px;padding:0;}
+#tab-sensitiveFinancials #sensitiveStatsGrid{order:1;}
+#tab-sensitiveFinancials .fin-charts{order:2;margin:0;}
+#tab-sensitiveFinancials #sensitivePinGate{padding:0;}
+#tab-sensitiveFinancials #sensitiveStatsGrid .stat-card{background:var(--surface);border:1px solid var(--dz-line);box-shadow:var(--dz-shadow);border-radius:22px;}
+#tab-sensitiveFinancials #sensitiveStatsGrid .stat-card:first-child{background:var(--gold);border-color:var(--gold);}
+#tab-sensitiveFinancials #sensitiveDetailView, #tab-sensitiveFinancials .stitch, #tab-sensitiveFinancials > .panel > h3{margin-left:0;margin-right:0;}
+#tab-sensitiveFinancials > .panel > .stitch{margin:0;}
+@media(max-width:700px){ #tab-sensitiveFinancials > .panel > h2{font-size:18px;} }
+#tab-sensitiveFinancials #sensitiveContent > *:not(#sensitiveStatsGrid):not(.fin-charts){order:3;}
+
+/* الإحصائيات المالية: رجوع للنسخة اللي عجبت (شريط أخضر فوق، والرسوم قبل البطاقات) */
+#tab-sensitiveFinancials > .panel{background:var(--surface);border:1px solid var(--dz-line);border-radius:22px;box-shadow:var(--dz-shadow);padding:0 0 24px;overflow:hidden;}
+#tab-sensitiveFinancials > .panel > h2{background:var(--gold);color:var(--on-accent);margin:0 0 22px;padding:26px 28px 22px;font-size:22px;font-weight:800;border-radius:0;}
+#tab-sensitiveFinancials #sensitiveContent{padding:0 24px;}
+#tab-sensitiveFinancials #sensitivePinGate{padding:0 24px;}
+#tab-sensitiveFinancials .fin-charts{order:1;margin:0 0 16px;}
+#tab-sensitiveFinancials #sensitiveStatsGrid{order:2;}
+@media(max-width:700px){
+  #tab-sensitiveFinancials > .panel > h2{font-size:19px;padding:20px 18px 18px;}
+  #tab-sensitiveFinancials #sensitiveContent, #tab-sensitiveFinancials #sensitivePinGate{padding:0 14px;}
+}
+
+/* ===== تقرير النمو: نفس ديزاين لوحة التحكم والإحصائيات المالية (شكل بس، بدون تغيير في الأرقام) ===== */
+#tab-growth{--dz-ink:var(--ivory);--dz-line:#E6E9EE;--dz-shadow:0 1px 2px rgba(16,24,40,.05),0 14px 30px -22px rgba(16,24,40,.28);}
+@media(min-width:901px){ #tab-growth{max-width:none;} }
+#tab-growth > .panel{background:var(--surface);border:1px solid var(--dz-line);border-radius:22px;box-shadow:var(--dz-shadow);padding:0 0 24px;overflow:hidden;}
+#tab-growth > .panel > h2{background:var(--gold);color:var(--on-accent);margin:0 0 14px;padding:26px 28px 22px;font-size:22px;font-weight:800;letter-spacing:-.2px;}
+#tab-growth > .panel > .sub{margin:0 24px 18px;font-size:13px;line-height:1.7;}
+#tab-growth > .panel > h3{margin:22px 24px 10px !important;font-size:16px !important;font-weight:800;color:var(--dz-ink);}
+#tab-growth > .panel > .sub{margin-left:24px;margin-right:24px;}
+#tab-growth > .panel > .stitch{display:none;}
+#tab-growth .row-2{padding:0 24px;gap:14px;}
+#tab-growth .field label{font-size:13px;font-weight:600;color:var(--muted);}
+#tab-growth select{min-height:46px;border-radius:12px;background:var(--surface2);border:1px solid var(--dz-line);}
+#tab-growth #weekdayGrowthChart, #tab-growth #inventoryGrowthCard, #tab-growth #monthlyGrowthChart, #tab-growth #monthlyProfitGrowthChart, #tab-growth #quarterlyGrowthChart, #tab-growth #quarterlyProfitGrowthChart, #tab-growth #periodRollupsView{background:var(--surface);border:1px solid var(--dz-line);border-radius:20px;box-shadow:var(--dz-shadow);padding:18px;margin:0 24px 12px;overflow-x:auto;}
+#tab-growth details{margin:0 24px 14px !important;}
+#tab-growth details > summary{display:inline-block;background:var(--surface2);border:1px solid var(--dz-line);border-radius:999px;padding:7px 14px;font-weight:700;color:var(--dz-ink) !important;}
+#tab-growth details[open] > summary{margin-bottom:12px;}
+#tab-growth details > div{background:var(--surface);border:1px solid var(--dz-line);border-radius:20px;padding:14px;box-shadow:var(--dz-shadow);overflow-x:auto;}
+#tab-growth table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;}
+#tab-growth table th{background:var(--surface2);color:var(--muted);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--dz-line);text-align:start;}
+#tab-growth table td{padding:10px 12px;border-bottom:1px solid var(--dz-line);color:var(--dz-ink);}
+#tab-growth table tr:last-child td{border-bottom:none;}
+@media(max-width:700px){
+  #tab-growth > .panel > h2{font-size:19px;padding:20px 18px 18px;}
+  #tab-growth > .panel > .sub, #tab-growth > .panel > h3, #tab-growth .row-2, #tab-growth details, #tab-growth #weekdayGrowthChart, #tab-growth #inventoryGrowthCard, #tab-growth #monthlyGrowthChart, #tab-growth #monthlyProfitGrowthChart, #tab-growth #quarterlyGrowthChart, #tab-growth #quarterlyProfitGrowthChart, #tab-growth #periodRollupsView{margin-left:14px;margin-right:14px;}
+  #tab-growth #weekdayGrowthChart, #tab-growth #inventoryGrowthCard, #tab-growth #monthlyGrowthChart, #tab-growth #monthlyProfitGrowthChart, #tab-growth #quarterlyGrowthChart, #tab-growth #quarterlyProfitGrowthChart, #tab-growth #periodRollupsView{padding:12px;}
+  #tab-growth .row-2{padding:0 14px;}
+}
+
+/* تقرير النمو: بطاقات الأرقام فوق بنفس شكل لوحة التحكم */
+#tab-growth .dash-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:0 24px;margin:0 0 18px;}
+#tab-growth .kpi-card{background:var(--surface);border:1px solid var(--dz-line);border-radius:22px;padding:20px 20px 18px;box-shadow:var(--dz-shadow);min-height:132px;position:relative;overflow:hidden;}
+#tab-growth .kpi-card::before{display:none;}
+#tab-growth .kpi-card .kpi-top{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+#tab-growth .kpi-card .kpi-lbl{font-size:13px;font-weight:600;color:var(--muted);line-height:1.35;}
+#tab-growth .kpi-card .kpi-icon{width:36px;height:36px;border-radius:12px;background:var(--surface2);color:var(--dz-ink);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-style:normal;font-weight:800;}
+#tab-growth .kpi-card .kpi-val{font-size:28px;font-weight:800;letter-spacing:-.4px;color:var(--dz-ink);line-height:1.15;}
+#tab-growth .kpi-card .kpi-sub{font-size:12px;color:var(--muted);margin-top:6px;}
+#tab-growth .growth-kpis .kpi-card:first-child{background:var(--gold);border-color:var(--gold);box-shadow:0 18px 34px -20px var(--gold);}
+#tab-growth .growth-kpis .kpi-card:first-child .kpi-lbl,#tab-growth .growth-kpis .kpi-card:first-child .kpi-sub,#tab-growth .growth-kpis .kpi-card:first-child .kpi-val{color:var(--on-accent);}
+#tab-growth .growth-kpis .kpi-card:first-child .kpi-icon{background:rgba(255,255,255,.16);color:var(--on-accent);}
+@media(max-width:900px){ #tab-growth .dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 14px;} #tab-growth .kpi-card .kpi-val{font-size:22px;} }
+/* تقرير النمو: رسوم الأعمدة الشهرية والربعية والسنوية بنفس شكل لوحة التحكم */
+#tab-growth .growth-charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0 24px;margin:0 0 18px;}
+#tab-growth .growth-charts > .panel{margin-top:0;background:var(--surface);border:1px solid var(--dz-line);border-radius:22px;box-shadow:var(--dz-shadow);padding:20px 22px;}
+#tab-growth .growth-charts > .panel > h2{font-size:16px;font-weight:800;color:var(--dz-ink);margin:0 0 4px;}
+#tab-growth .growth-charts .dc-bar-row{grid-template-columns:96px 1fr 84px;gap:10px;margin:10px 0;}
+#tab-growth .growth-charts .dc-bar-row b{font-size:13px;}
+@media(max-width:1100px){ #tab-growth .growth-charts{grid-template-columns:1fr;padding:0 14px;} }
+
+/* تقرير النمو: أعمدة الرسوم القديمة (SVG) بحواف مدورة مثل لوحة التحكم */
+#tab-growth #weekdayGrowthChart svg rect, #tab-growth #monthlyGrowthChart svg rect, #tab-growth #monthlyProfitGrowthChart svg rect, #tab-growth #quarterlyGrowthChart svg rect, #tab-growth #quarterlyProfitGrowthChart svg rect{rx:8;ry:8;}
+#tab-growth [id$="GrowthChart"] svg text{font-family:var(--font-main);}
+/* تقرير النمo: أشرطة الأعمدة الأفقية (نفس لوحة التحكم) */
+#tab-growth .dc-bar-row{display:grid;grid-template-columns:96px 1fr 84px;gap:10px;align-items:center;margin:10px 0;}
+#tab-growth .dc-bar-lbl{font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#tab-growth .dc-bar-track{height:14px;background:var(--surface3);border-radius:999px;overflow:hidden;}
+#tab-growth .dc-bar-track i{display:block;height:100%;border-radius:999px;transition:width .4s var(--ease);}
+#tab-growth .dc-bar-row b{font-weight:800;text-align:end;color:var(--dz-ink);font-size:13px;}
+/* تقرير النمو: الرسوم العمودية القديمة بالشكل الجديد (حواف مدورة، أرقام واضحة، خط فاتح للمحور) */
+#tab-growth [id$="GrowthChart"] svg rect{rx:14;ry:14;}
+#tab-growth [id$="GrowthChart"] svg text{font-family:var(--font-main);}
+#tab-growth [id$="GrowthChart"] svg text[font-weight], #tab-growth [id$="GrowthChart"] svg text{font-weight:700;}
+#tab-growth [id$="GrowthChart"] svg line{stroke:var(--dz-line);}
+
+/* ===== التقرير اليومي: نفس ديزاين الصفحات الجديدة (شكل بس) ===== */
+#tab-report-daily{--dz-ink:var(--ivory);--dz-line:#E6E9EE;--dz-shadow:0 1px 2px rgba(16,24,40,.05),0 14px 30px -22px rgba(16,24,40,.28);}
+@media(min-width:901px){ #tab-report-daily{max-width:none;} }
+#tab-report-daily > .panel{background:var(--surface);border:1px solid var(--dz-line);border-radius:22px;box-shadow:var(--dz-shadow);padding:0 0 24px;overflow:hidden;}
+#tab-report-daily > .panel > h3:first-child{background:var(--gold);color:var(--on-accent);margin:0 0 16px;padding:26px 28px 22px;font-size:22px;font-weight:800;}
+#tab-report-daily > .panel > .sub, #tab-report-daily > .panel > .row-3, #tab-report-daily > .panel > .row-2, #tab-report-daily > .panel > #dailyPreview, #tab-report-daily > .panel > #dailyReportView{margin-left:24px;margin-right:24px;}
+#tab-report-daily > .panel > .row-3, #tab-report-daily > .panel > .row-2{gap:14px;}
+#tab-report-daily .field label{font-size:13px;font-weight:600;color:var(--muted);}
+#tab-report-daily input, #tab-report-daily select{min-height:46px;border-radius:12px;background:var(--surface2);border:1px solid var(--dz-line);}
+#tab-report-daily .btn{min-height:46px;border-radius:14px;font-weight:700;}
+#tab-report-daily #dailyReportView > *{background:var(--surface);border:1px solid var(--dz-line);border-radius:20px;box-shadow:var(--dz-shadow);padding:16px;}
+#tab-report-daily table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;}
+#tab-report-daily table th{background:var(--surface2);color:var(--muted);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--dz-line);}
+#tab-report-daily table td{padding:10px 12px;border-bottom:1px solid var(--dz-line);color:var(--dz-ink);}
+@media(max-width:700px){
+  #tab-report-daily > .panel > h3:first-child{font-size:19px;padding:20px 18px 18px;}
+  #tab-report-daily > .panel > .sub, #tab-report-daily > .panel > .row-3, #tab-report-daily > .panel > .row-2, #tab-report-daily > .panel > #dailyPreview, #tab-report-daily > .panel > #dailyReportView{margin-left:14px;margin-right:14px;}
+}
+
+/* ===== مديونية الثياب: نفس ديزاين الصفحات الجديدة (شكل بس) ===== */
+#tab-debts{--dz-ink:var(--ivory);--dz-line:#E6E9EE;--dz-shadow:0 1px 2px rgba(16,24,40,.05),0 14px 30px -22px rgba(16,24,40,.28);}
+@media(min-width:901px){ #tab-debts{max-width:none;} }
+#tab-debts > .panel{background:var(--surface);border:1px solid var(--dz-line);border-radius:22px;box-shadow:var(--dz-shadow);padding:0 0 24px;overflow:hidden;}
+#tab-debts > .panel > h2{background:var(--gold);color:var(--on-accent);margin:0 0 16px;padding:26px 28px 22px;font-size:22px;font-weight:800;}
+#tab-debts > .panel > .sub, #tab-debts > .panel > .debt-search-wrap, #tab-debts > .panel > #debtsList{margin-left:24px;margin-right:24px;}
+#tab-debts .debt-search{min-height:46px;border-radius:12px;background:var(--surface2);border:1px solid var(--dz-line);}
+#tab-debts #debtsList > *{background:var(--surface);border:1px solid var(--dz-line);border-radius:18px;box-shadow:var(--dz-shadow);padding:14px 16px;margin-bottom:12px;}
+#tab-debts table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;}
+#tab-debts table th{background:var(--surface2);color:var(--muted);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--dz-line);}
+#tab-debts table td{padding:10px 12px;border-bottom:1px solid var(--dz-line);color:var(--dz-ink);}
+@media(max-width:700px){
+  #tab-debts > .panel > h2{font-size:19px;padding:20px 18px 18px;}
+  #tab-debts > .panel > .sub, #tab-debts > .panel > .debt-search-wrap, #tab-debts > .panel > #debtsList{margin-left:14px;margin-right:14px;}
+}
+
+/* ===== المصروفات: نفس ديزاين الصفحات الجديدة (شكل بس) ===== */
+#tab-expenses{--dz-ink:var(--ivory);--dz-line:#E6E9EE;--dz-shadow:0 1px 2px rgba(16,24,40,.05),0 14px 30px -22px rgba(16,24,40,.28);}
+@media(min-width:901px){ #tab-expenses{max-width:none;} }
+#tab-expenses > .panel{background:var(--surface);border:1px solid var(--dz-line);border-radius:22px;box-shadow:var(--dz-shadow);padding:0 0 24px;overflow:hidden;}
+#tab-expenses > .panel > h2{background:var(--gold);color:var(--on-accent);margin:0 0 16px;padding:26px 28px 22px;font-size:22px;font-weight:800;}
+#tab-expenses > .panel > .row-2, #tab-expenses > .panel > .row-3, #tab-expenses > .panel > .row-4, #tab-expenses > .panel > .sub, #tab-expenses > .panel > .stats, #tab-expenses > .panel > .note-box, #tab-expenses > .panel > div:not(.row-2):not(.row-3):not(.row-4):not(.stats){margin-left:24px;margin-right:24px;}
+#tab-expenses > .panel > .row-2, #tab-expenses > .panel > .row-3, #tab-expenses > .panel > .row-4{gap:14px;}
+#tab-expenses .field label{font-size:13px;font-weight:600;color:var(--muted);}
+#tab-expenses input, #tab-expenses select{min-height:46px;border-radius:12px;background:var(--surface2);border:1px solid var(--dz-line);}
+#tab-expenses .btn{min-height:46px;border-radius:14px;font-weight:700;}
+#tab-expenses table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;}
+#tab-expenses table th{background:var(--surface2);color:var(--muted);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--dz-line);}
+#tab-expenses table td{padding:10px 12px;border-bottom:1px solid var(--dz-line);color:var(--dz-ink);}
+@media(max-width:700px){
+  #tab-expenses > .panel > h2{font-size:19px;padding:20px 18px 18px;}
+  #tab-expenses > .panel > .row-2, #tab-expenses > .panel > .row-3, #tab-expenses > .panel > .row-4, #tab-expenses > .panel > .sub, #tab-expenses > .panel > .stats, #tab-expenses > .panel > .note-box, #tab-expenses > .panel > div:not(.row-2):not(.row-3):not(.row-4):not(.stats){margin-left:14px;margin-right:14px;}
+}
+
+/* ===== الأرصدة الإرشادية: نفس ديزاين الصفحات الجديدة (شكل بس) ===== */
+#tab-advisoryBalances{--dz-ink:var(--ivory);--dz-line:#E6E9EE;--dz-shadow:0 1px 2px rgba(16,24,40,.05),0 14px 30px -22px rgba(16,24,40,.28);}
+@media(min-width:901px){ #tab-advisoryBalances{max-width:none;} }
+#tab-advisoryBalances > .panel{background:var(--surface);border:1px solid var(--dz-line);border-radius:22px;box-shadow:var(--dz-shadow);padding:0 0 24px;overflow:hidden;}
+#tab-advisoryBalances > .panel > h2{background:var(--gold);color:var(--on-accent);margin:0 0 16px;padding:26px 28px 22px;font-size:22px;font-weight:800;}
+#tab-advisoryBalances > .panel > .sub, #tab-advisoryBalances > .panel > #advisoryBalancesGrid{margin-left:24px;margin-right:24px;}
+#tab-advisoryBalances #advisoryBalancesGrid{gap:14px;}
+#tab-advisoryBalances #advisoryBalancesGrid > *{background:var(--surface);border:1px solid var(--dz-line);border-radius:20px;box-shadow:var(--dz-shadow);padding:16px 18px;}
+#tab-advisoryBalances table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;}
+#tab-advisoryBalances table th{background:var(--surface2);color:var(--muted);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--dz-line);}
+#tab-advisoryBalances table td{padding:10px 12px;border-bottom:1px solid var(--dz-line);color:var(--dz-ink);}
+@media(max-width:700px){
+  #tab-advisoryBalances > .panel > h2{font-size:19px;padding:20px 18px 18px;}
+  #tab-advisoryBalances > .panel > .sub, #tab-advisoryBalances > .panel > #advisoryBalancesGrid{margin-left:14px;margin-right:14px;}
+}
+
+/* ===== الصناديق (صفحة الأرصدة - صناديقي): نفس ديزاين الصفحات الجديدة (شكل بس) ===== */
+#tab-balances{--dz-ink:var(--ivory);--dz-line:#E6E9EE;--dz-shadow:0 1px 2px rgba(16,24,40,.05),0 14px 30px -22px rgba(16,24,40,.28);}
+@media(min-width:901px){ #tab-balances{max-width:none;} }
+#tab-balances .bal-tabs{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 16px;}
+#tab-balances .bal-ic{background:var(--surface);border:1px solid var(--dz-line);border-radius:16px;box-shadow:var(--dz-shadow);padding:10px 14px;}
+#tab-balances .bal-ic.active{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset,var(--dz-shadow);}
+#tab-balances #balPanelBoxes{background:var(--surface);border:1px solid var(--dz-line);border-radius:22px;box-shadow:var(--dz-shadow);padding:0 0 24px;overflow:hidden;}
+#tab-balances #balPanelBoxes > .bal-sec > h2{background:var(--gold);color:var(--on-accent);margin:0 0 16px;padding:26px 28px 22px;font-size:22px;font-weight:800;}
+#tab-balances #balPanelBoxes > .bal-sec > .sub, #tab-balances #balPanelBoxes > .bal-sec > #myBoxesList, #tab-balances #balPanelBoxes > .bal-sec > .row-3, #tab-balances #balPanelBoxes > .bal-sec > .table-wrap, #tab-balances #balPanelBoxes > .bal-sec > #adminAllBoxesWrap, #tab-balances #balPanelBoxes > .bal-sec > h3{margin-left:24px;margin-right:24px;}
+#tab-balances #balPanelBoxes > .bal-sec > .row-3{gap:14px;}
+#tab-balances #balPanelBoxes .field label{font-size:13px;font-weight:600;color:var(--muted);}
+#tab-balances #balPanelBoxes input, #tab-balances #balPanelBoxes select{min-height:46px;border-radius:12px;background:var(--surface2);border:1px solid var(--dz-line);}
+#tab-balances #balPanelBoxes .btn{min-height:46px;border-radius:14px;font-weight:700;}
+#tab-balances #balPanelBoxes table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;}
+#tab-balances #balPanelBoxes table th{background:var(--surface2);color:var(--muted);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--dz-line);}
+#tab-balances #balPanelBoxes table td{padding:10px 12px;border-bottom:1px solid var(--dz-line);color:var(--dz-ink);}
+@media(max-width:700px){
+  #tab-balances #balPanelBoxes > .bal-sec > h2{font-size:19px;padding:20px 18px 18px;}
+  #tab-balances #balPanelBoxes > .bal-sec > .sub, #tab-balances #balPanelBoxes > .bal-sec > #myBoxesList, #tab-balances #balPanelBoxes > .bal-sec > .row-3, #tab-balances #balPanelBoxes > .bal-sec > .table-wrap, #tab-balances #balPanelBoxes > .bal-sec > #adminAllBoxesWrap, #tab-balances #balPanelBoxes > .bal-sec > h3{margin-left:14px;margin-right:14px;}
+}
+
+/* الأرصدة الإرشادية: بطاقات الأرصدة بنفس شكل بطاقات لوحة التحكم (شكل بس) */
+#tab-advisoryBalances #advisoryBalancesGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;}
+#tab-advisoryBalances #advisoryBalancesGrid > .report-card{background:var(--surface);border:1px solid var(--dz-line);border-radius:22px;box-shadow:var(--dz-shadow);padding:20px 20px 18px;min-height:150px;}
+#tab-advisoryBalances #advisoryBalancesGrid > .report-card .st{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:10px;}
+#tab-advisoryBalances #advisoryBalancesGrid > .report-card .amt{font-size:28px;font-weight:800;letter-spacing:-.4px;color:var(--dz-ink);line-height:1.15;}
+#tab-advisoryBalances #advisoryBalancesGrid > .report-card .sub{color:var(--muted);margin-top:6px;}
+@media(max-width:900px){ #tab-advisoryBalances #advisoryBalancesGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;} }
+
+/* الأرصدة الإرشادية: شريط ملون رفيع فوق كل بطاقة (الفكرة الأولى) */
+#tab-advisoryBalances #advisoryBalancesGrid > .report-card{position:relative;overflow:hidden;}
+#tab-advisoryBalances #advisoryBalancesGrid > .report-card::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:var(--bar,#2F6FB0);}
+#tab-advisoryBalances #advisoryBalancesGrid > .report-card:nth-child(1){--bar:var(--gold);}
+#tab-advisoryBalances #advisoryBalancesGrid > .report-card:nth-child(2){--bar:var(--gold);}
+#tab-advisoryBalances #advisoryBalancesGrid > .report-card:nth-child(3){--bar:var(--gold);}
+#tab-advisoryBalances #advisoryBalancesGrid > .report-card:nth-child(4){--bar:var(--gold);}
+
+/* ===== باقي صفحات البرنامج: نفس الشكل (بطاقة بيضاء، رأس بلون البرنامج، جداول مرتبة). الفواتير ما انلمست ===== */
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList):not(#tab-dashboard):not(#tab-growth):not(#tab-report-daily):not(#tab-debts):not(#tab-expenses):not(#tab-advisoryBalances):not(#tab-balances):not(#tab-sensitiveFinancials) > .panel{background:var(--surface);border:1px solid #E6E9EE;border-radius:22px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 14px 30px -22px rgba(16,24,40,.28);overflow:hidden;}
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList):not(#tab-dashboard):not(#tab-growth):not(#tab-report-daily):not(#tab-debts):not(#tab-expenses):not(#tab-advisoryBalances):not(#tab-balances):not(#tab-sensitiveFinancials) > .panel > h2:first-child{background:var(--gold);color:var(--on-accent);margin:0 0 16px;padding:24px 26px 20px;font-size:20px;font-weight:800;}
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList):not(#tab-dashboard):not(#tab-growth):not(#tab-report-daily):not(#tab-debts):not(#tab-expenses):not(#tab-advisoryBalances):not(#tab-balances):not(#tab-sensitiveFinancials) > .panel > h2:first-child + .sub{margin-left:24px;margin-right:24px;}
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList):not(#tab-dashboard):not(#tab-growth):not(#tab-report-daily):not(#tab-debts):not(#tab-expenses):not(#tab-advisoryBalances):not(#tab-balances):not(#tab-sensitiveFinancials) > .panel > :not(h2):not(.stitch){margin-left:24px;margin-right:24px;}
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList):not(#tab-dashboard):not(#tab-growth):not(#tab-report-daily):not(#tab-debts):not(#tab-expenses):not(#tab-advisoryBalances):not(#tab-balances):not(#tab-sensitiveFinancials) > .panel > .table-wrap{padding:0;}
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList):not(#tab-dashboard):not(#tab-growth):not(#tab-report-daily):not(#tab-debts):not(#tab-expenses):not(#tab-advisoryBalances):not(#tab-balances):not(#tab-sensitiveFinancials) .field label{font-size:13px;font-weight:600;color:var(--muted);}
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList):not(#tab-dashboard):not(#tab-growth):not(#tab-report-daily):not(#tab-debts):not(#tab-expenses):not(#tab-advisoryBalances):not(#tab-balances):not(#tab-sensitiveFinancials) input:not([type=checkbox]):not([type=radio]), .tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList):not(#tab-dashboard):not(#tab-growth):not(#tab-report-daily):not(#tab-debts):not(#tab-expenses):not(#tab-advisoryBalances):not(#tab-balances):not(#tab-sensitiveFinancials) select{min-height:44px;border-radius:12px;}
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList):not(#tab-dashboard):not(#tab-growth):not(#tab-report-daily):not(#tab-debts):not(#tab-expenses):not(#tab-advisoryBalances):not(#tab-balances):not(#tab-sensitiveFinancials) table th{background:#F7F8FA;color:#5B625F;font-weight:700;}
+@media(max-width:700px){
+  .tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList):not(#tab-dashboard):not(#tab-growth):not(#tab-report-daily):not(#tab-debts):not(#tab-expenses):not(#tab-advisoryBalances):not(#tab-balances):not(#tab-sensitiveFinancials) > .panel > h2:first-child{font-size:18px;padding:18px 16px 16px;}
+  .tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList):not(#tab-dashboard):not(#tab-growth):not(#tab-report-daily):not(#tab-debts):not(#tab-expenses):not(#tab-advisoryBalances):not(#tab-balances):not(#tab-sensitiveFinancials) > .panel > :not(h2):not(.stitch){margin-left:14px;margin-right:14px;}
+}
+
+/* كل مربعات الكروت (ما عدا الفواتير): خط أخضر رفيع فوق كل بطاقة بلون البرنامج */
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList) .report-card,
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList) .stat-card,
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList) .kpi-card{position:relative;overflow:hidden;}
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList) .report-card::before,
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList) .stat-card::before,
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList) .kpi-card::before{content:"";position:absolute;top:0;left:0;right:0;width:auto;height:3px;background:var(--gold);}
+
+/* القائمة السريعة: كل اختصار بطاقة بخط أخضر رفيع فوق (نفس شكل الكروت) */
+#quickMenuBar .btn{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--dz-line,#E6E9EE);border-radius:14px;padding:8px 12px;box-shadow:0 1px 2px rgba(16,24,40,.05);}
+#quickMenuBar .btn::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--gold);}
+
+/* عناوين الشريط الأخضر في الصفحات: زوايا مدورة بدل الحادة */
+.tab-panel:not(#tab-invoice):not(#tab-salesInvoice):not(#tab-invoicesList):not(#tab-dashboard):not(#tab-growth):not(#tab-report-daily):not(#tab-debts):not(#tab-expenses):not(#tab-advisoryBalances):not(#tab-balances):not(#tab-sensitiveFinancials) > .panel > h2:first-child{border-radius:16px;}
+#tab-growth > .panel > h2, #tab-sensitiveFinancials > .panel > h2, #tab-report-daily > .panel > h3:first-child, #tab-debts > .panel > h2, #tab-expenses > .panel > h2, #tab-advisoryBalances > .panel > h2{border-radius:16px;}
+#tab-growth > .panel, #tab-sensitiveFinancials > .panel, #tab-report-daily > .panel, #tab-debts > .panel, #tab-expenses > .panel, #tab-advisoryBalances > .panel{padding:18px 18px 22px;}
+#tab-growth > .panel > h2, #tab-sensitiveFinancials > .panel > h2, #tab-report-daily > .panel > h3:first-child, #tab-debts > .panel > h2, #tab-expenses > .panel > h2, #tab-advisoryBalances > .panel > h2{margin:0 0 16px;}
+
+/* ===== الفواتير بالشكل الجديد: فاتورة تفصيل جديدة، فاتورة مبيعات، سجل الفواتير ===== */
+#tab-invoice .inv-card{position:relative;overflow:hidden;border-radius:22px;}
+#tab-invoice .inv-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--gold);}
+#tab-invoice .inv-card-title{border-radius:0;}
+#tab-invoice #invSideSummary{position:relative;overflow:hidden;border-radius:22px;}
+#tab-invoice #invSideSummary::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--gold);}
+#tab-salesInvoice > .panel, #tab-invoicesList > .panel{background:var(--surface);border:1px solid #E6E9EE;border-radius:22px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 14px 30px -22px rgba(16,24,40,.28);overflow:hidden;}
+#tab-salesInvoice > .panel > h2:first-child, #tab-invoicesList > .panel > h2:first-child{background:var(--gold);color:var(--on-accent);margin:0 0 16px;padding:22px 24px 18px;font-size:20px;font-weight:800;border-radius:16px;}
+#tab-salesInvoice > .panel > :not(h2), #tab-invoicesList > .panel > :not(h2){margin-left:22px;margin-right:22px;}
+#tab-salesInvoice table th, #tab-invoicesList table th{background:#F7F8FA;color:#5B625F;font-weight:700;}
+#tab-salesInvoice .field label, #tab-invoicesList .field label{font-size:13px;font-weight:600;color:var(--muted);}
+#tab-salesInvoice input, #tab-salesInvoice select, #tab-invoicesList input, #tab-invoicesList select{min-height:46px;border-radius:12px;}
+@media(max-width:700px){
+  #tab-salesInvoice > .panel > h2:first-child, #tab-invoicesList > .panel > h2:first-child{font-size:18px;padding:18px 16px 16px;}
+  #tab-salesInvoice > .panel > :not(h2), #tab-invoicesList > .panel > :not(h2){margin-left:14px;margin-right:14px;}
+}
+
+/* فاتورة تفصيل جديدة: عنوان الصفحة شريط أخضر مثل باقي الصفحات */
+#tab-invoice .inv-head{background:var(--gold);color:var(--on-accent);border-radius:16px;padding:18px 22px;margin:6px 0 16px;}
+#tab-invoice .inv-head h2{color:var(--on-accent);font-size:22px;}
+#tab-invoice .inv-head .inv-num-pill{background:rgba(255,255,255,.16);border:none;color:var(--on-accent);box-shadow:none;}
+#tab-invoice .inv-head .inv-num-pill b{color:var(--on-accent);}
